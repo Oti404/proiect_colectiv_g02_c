@@ -1,0 +1,10 @@
+# Folosit automat de BuildKit pentru deploy/backend.Dockerfile (contextul e rădăcina repo-ului).
+# Trimitem doar backend/, fără dependențe, build-uri locale sau secrete.
+*
+!backend/
+backend/node_modules
+backend/dist
+backend/src/generated
+backend/.env
+backend/tests
+**/.env

@@ -1,0 +1,80 @@
+# BarkByte: stack-ul de producție de pe barkbyte.otnielcodes.com.
+# Există DOAR pe ramura `production`. CI-ul (.github/workflows/deploy.yml) îl trimite serverului
+# la fiecare push pe `production`, iar serverul îl validează înainte să-l pornească
+# (otnielcodes-infra: deploy/lib/validate_compose.py). Pe server nu se construiește nimic.
+#
+#   - fără 'ports' și fără 'build': Caddy ajunge la proiect prin rețeaua caddy_default (alias-uri barkbyte-*);
+#   - Caddy trimite /api/* direct la backend și restul la frontend (nginx servește doar fișierele statice);
+#   - baza de date stă DOAR pe rețeaua internă: nici Caddy, nici alt proiect nu ajung la ea;
+#   - secretele stau pe server în /srv/projects/barkbyte/app.env (model: deploy/app.env.example);
+#   - TAG îl scrie deploy.sh în /srv/projects/barkbyte/.env.
+#
+# Pentru dezvoltare locală rămâne compose.yaml din rădăcină (neatins).
+name: barkbyte
+
+services:
+  frontend:
+    image: ghcr.io/oti404/proiect_colectiv_g02_c-frontend:${TAG:?TAG lipsește (îl setează deploy.sh)}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    healthcheck:
+      # 127.0.0.1, nu localhost: pe Alpine, localhost poate rezolva la ::1, unde nginx nu ascultă.
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      caddy_default:
+        aliases: [barkbyte-frontend]
+
+  backend:
+    image: ghcr.io/oti404/proiect_colectiv_g02_c-backend:${TAG:?TAG lipsește (îl setează deploy.sh)}
+    restart: unless-stopped
+    env_file: [app.env]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 384m
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # Imaginea nu are wget/curl; fetch-ul din Node cere /api/health, care verifică și baza de date.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      # La pornire rulează întâi migrările și seed-ul (datele demo), apoi API-ul.
+      start_period: 120s
+    networks:
+      internal:
+      caddy_default:
+        aliases: [barkbyte-backend]
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    env_file: [app.env]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=30"]
+    volumes:
+      # Postgres 18 ține datele în /var/lib/postgresql (nu în /data ca versiunile vechi).
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+
+volumes:
+  db-data:
+
+networks:
+  internal:
+    internal: true
+  caddy_default:
+    external: true
