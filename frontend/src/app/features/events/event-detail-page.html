@@ -1,14 +1,17 @@
-@if (eventView(); as ev) {
+@if (eventResource.isLoading()) {
+  <section class="card" role="status">Loading event details…</section>
+} @else if (eventView(); as ev) {
   <section class="stack event-detail-wrapper">
     <div class="navigation-row">
-      <a class="btn btn-sm btn-subtle" routerLink="/events">
-        &larr; Back to Events
-      </a>
+      <a class="btn btn-sm btn-subtle" routerLink="/events"> &larr; Back to Events </a>
     </div>
 
     <!-- Main Event Hero Card -->
     <div class="card event-hero-card stack">
-      <div class="event-hero-top row" style="justify-content: space-between; align-items: flex-start;">
+      <div
+        class="event-hero-top row"
+        style="justify-content: space-between; align-items: flex-start"
+      >
         <div>
           <div class="badge-tag">
             <span>📅 Community Activity</span>
@@ -16,14 +19,21 @@
           <h1 class="event-title">{{ ev.title }}</h1>
           <div class="event-time-highlight">
             <span class="icon">🕒</span>
-            <span>{{ ev.startsAt | date: 'fullDate' }} · {{ ev.startsAt | date: 'shortTime' }} – {{ ev.endsAt | date: 'shortTime' }}</span>
+            <span
+              >{{ ev.startsAt | date: 'fullDate' }} · {{ ev.startsAt | date: 'shortTime' }} –
+              {{ ev.endsAt | date: 'shortTime' }}</span
+            >
           </div>
         </div>
 
-        <div class="row event-status-badges" style="gap: 0.35rem;">
+        <div class="row event-status-badges" style="gap: 0.35rem">
           <span class="badge badge-type">{{ ev.type }}</span>
           <span class="badge badge-info">{{ ev.visibility }}</span>
-          <span class="badge" [class.badge-success]="ev.status === 'ACTIVE'" [class.badge-danger]="ev.status === 'CANCELLED'">
+          <span
+            class="badge"
+            [class.badge-success]="ev.status === 'ACTIVE'"
+            [class.badge-danger]="ev.status === 'CANCELLED'"
+          >
             {{ ev.status }}
           </span>
         </div>
@@ -49,7 +59,7 @@
             @if (ev.place) {
               {{ ev.place.name }}
               @if (ev.place.address) {
-                <span class="muted" style="font-weight: normal;">({{ ev.place.address }})</span>
+                <span class="muted" style="font-weight: normal">({{ ev.place.address }})</span>
               }
             } @else {
               {{ ev.locationText ?? 'Not specified' }}
@@ -64,15 +74,17 @@
               <a [routerLink]="['/users', ev.organizer.id]" class="organizer-link">
                 {{ ev.organizer.firstName }} {{ ev.organizer.lastName }}
               </a>
-              <span class="muted" style="font-weight: normal;"> ({{ ev.organizer.neighborhood }})</span>
+              <span class="muted" style="font-weight: normal">
+                ({{ neighborhood(ev.organizer) }})</span
+              >
             } @else {
               <span class="muted">Deleted user</span>
             }
           </strong>
         </div>
 
-        <div class="meta-card stack" style="grid-column: 1 / -1;">
-          <div class="row" style="justify-content: space-between; align-items: baseline;">
+        <div class="meta-card stack" style="grid-column: 1 / -1">
+          <div class="row" style="justify-content: space-between; align-items: baseline">
             <span class="meta-label">🐾 Participating Capacity</span>
             @if (ev.isFull) {
               <span class="badge badge-danger">EVENT FULL</span>
@@ -89,6 +101,37 @@
         </div>
       </div>
 
+      @if (ev.isOrganizer) {
+        <div class="row">
+          @if (confirmingDelete()) {
+            <button
+              type="button"
+              class="btn btn-danger btn-sm"
+              [disabled]="pending()"
+              (click)="onConfirmDeleteEvent(ev.id)"
+            >
+              Confirm Delete Event
+            </button>
+            <button
+              type="button"
+              class="btn btn-subtle btn-sm"
+              [disabled]="pending()"
+              (click)="confirmingDelete.set(false)"
+            >
+              Keep Event
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="btn btn-subtle btn-sm text-danger"
+              [disabled]="pending()"
+              (click)="confirmingDelete.set(true)"
+            >
+              Delete Event
+            </button>
+          }
+        </div>
+      }
       <!-- Organizer Actions -->
       <div class="row event-organizer-actions">
         @if (ev.isOrganizer) {
@@ -97,15 +140,20 @@
               ✏️ Edit Event
             </a>
             @if (confirmingCancel()) {
-              <div class="row" style="gap: 0.4rem;">
+              <div class="row" style="gap: 0.4rem">
                 <button
                   type="button"
                   class="btn btn-danger btn-sm"
+                  [disabled]="pending()"
                   (click)="onConfirmCancelEvent(ev.id)"
                 >
                   Confirm Cancel Event
                 </button>
-                <button type="button" class="btn btn-subtle btn-sm" (click)="confirmingCancel.set(false)">
+                <button
+                  type="button"
+                  class="btn btn-subtle btn-sm"
+                  (click)="confirmingCancel.set(false)"
+                >
                   Keep Event
                 </button>
               </div>
@@ -113,6 +161,7 @@
               <button
                 type="button"
                 class="btn btn-subtle btn-sm text-danger"
+                [disabled]="pending()"
                 (click)="confirmingCancel.set(true)"
               >
                 Cancel Event
@@ -132,96 +181,106 @@
     </div>
 
     @if (actionMessage()) {
-      <div class="alert-success">{{ actionMessage() }}</div>
+      <div class="alert-success" role="status">{{ actionMessage() }}</div>
     }
     @if (actionError()) {
-      <div class="alert-error">{{ actionError() }}</div>
+      <div class="alert-error" role="alert">{{ actionError() }}</div>
     }
 
-    <!-- Playdate Invitation Box (if current user invited) -->
     @if (ev.currentUserInvitation; as inv) {
-      @if (ev.status === 'ACTIVE' && inv.status !== 'ACCEPTED') {
+      @if (ev.status === 'ACTIVE') {
         <div class="card invitation-card stack">
-          <div class="row" style="justify-content: space-between; align-items: flex-start;">
-            <div>
-              <div class="badge-tag">
-                <span>💌 Direct Invitation</span>
+          <div class="badge-tag">Direct Invitation</div>
+          <h2 class="section-title">
+            {{
+              inv.status === 'PENDING' ? 'You are invited to this Playdate!' : 'Invitation accepted'
+            }}
+          </h2>
+          @if (inv.status === 'PENDING') {
+            @if (dogsResource.isLoading()) {
+              <p class="muted" role="status">Loading your dogs…</p>
+            } @else if (dogsResource.error()) {
+              <p class="error-text">Could not load your dogs.</p>
+              <button type="button" class="btn btn-subtle" (click)="dogsResource.reload()">
+                Retry dogs
+              </button>
+            } @else if (myDogs().length === 0) {
+              <p class="muted">
+                Add a dog in <a routerLink="/profile">My Profile</a> before accepting.
+              </p>
+            } @else {
+              <p class="muted">Select which of your dogs will attend:</p>
+              <div class="row invite-dog-selector">
+                @for (dog of myDogs(); track dog.id) {
+                  <label class="row dog-select-pill"
+                    ><input
+                      type="checkbox"
+                      [disabled]="pending()"
+                      [checked]="isInviteDogSelected(dog.id)"
+                      (change)="toggleInviteDog(dog.id)"
+                    /><span>{{ dog.name }} ({{ dog.size }})</span></label
+                  >
+                }
               </div>
-              <h2 style="margin: 0; font-size: 1.15rem;">You are invited to this Playdate!</h2>
-            </div>
-            <span
-              class="badge"
-              [class.badge-warn]="inv.status === 'PENDING'"
-              [class.badge-danger]="inv.status === 'DECLINED'"
-            >
-              Status: {{ inv.status }}
-            </span>
-          </div>
-
-          @if (myDogs().length === 0) {
-            <p class="muted">
-              Add at least one dog in <a routerLink="/profile">My Profile</a> before accepting an invitation.
-            </p>
-          } @else {
-            <p class="muted" style="font-size: 0.9rem;">
-              Select which of your dog(s) will attend this playdate:
-            </p>
-            <div class="row invite-dog-selector">
-              @for (dog of myDogs(); track dog.id) {
-                <label class="row dog-select-pill">
-                  <input
-                    type="checkbox"
-                    [checked]="isInviteDogSelected(dog.id)"
-                    (change)="toggleInviteDog(dog.id)"
-                  />
-                  <span>🐕 <strong>{{ dog.name }}</strong> ({{ dog.size }})</span>
-                </label>
-              }
-            </div>
-            <div class="row" style="gap: 0.5rem; margin-top: 0.25rem;">
               <button
                 type="button"
                 class="btn btn-primary btn-sm"
-                [disabled]="ev.isFull"
+                [disabled]="pending() || ev.isFull || inviteDogSelection().length === 0"
                 (click)="onAcceptInvitation(ev.id)"
               >
                 Accept with Selected Dog(s)
               </button>
-              <button
-                type="button"
-                class="btn btn-subtle btn-sm"
-                (click)="onDeclineInvitation(ev.id)"
-              >
-                Decline
-              </button>
-            </div>
+            }
           }
+          <button
+            type="button"
+            class="btn btn-subtle btn-sm"
+            [disabled]="pending()"
+            (click)="onDeclineInvitation(ev.id)"
+          >
+            {{ inv.status === 'ACCEPTED' ? 'Decline invitation and leave' : 'Decline' }}
+          </button>
         </div>
       }
     }
 
+    @if (dogsResource.isLoading()) {
+      <p class="muted" role="status">Loading your dogs…</p>
+    }
+    @if (dogsResource.error()) {
+      <p class="error-text">Could not load your dogs.</p>
+      <button type="button" class="btn btn-subtle" (click)="dogsResource.reload()">
+        Retry dogs
+      </button>
+    }
     <!-- RSVP with My Dogs -->
     @if (canUserRsvp()) {
       <div class="card rsvp-management-card stack">
-        <div class="row" style="gap: 0.5rem; align-items: center;">
-          <span style="font-size: 1.2rem;">🐕</span>
+        <div class="row" style="gap: 0.5rem; align-items: center">
+          <span style="font-size: 1.2rem">🐕</span>
           <h2 class="section-title">RSVP with My Dogs</h2>
         </div>
 
-        @if (myDogs().length === 0) {
+        @if (myDogs().length === 0 && dogsResource.hasValue()) {
           <p class="muted">
-            You have no registered dogs yet. <a routerLink="/profile">Add a dog in your profile</a> to RSVP.
+            You have no registered dogs yet.
+            <a routerLink="/profile">Add a dog in your profile</a> to RSVP.
           </p>
         } @else {
           <div class="stack rsvp-items-stack">
             @for (dog of myDogs(); track dog.id) {
               @let status = getMyDogRsvpStatus(dog.id);
-              <div class="row rsvp-dog-row" style="justify-content: space-between; align-items: center;">
-                <div class="row" style="gap: 0.65rem; align-items: center;">
+              <div
+                class="row rsvp-dog-row"
+                style="justify-content: space-between; align-items: center"
+              >
+                <div class="row" style="gap: 0.65rem; align-items: center">
                   <span class="dog-ico">🐕</span>
                   <div>
                     <strong class="dog-rsvp-name">{{ dog.name }}</strong>
-                    <span class="muted" style="font-size: 0.82rem;"> · Status: {{ status ?? 'Not responded' }}</span>
+                    <span class="muted" style="font-size: 0.82rem">
+                      · Status: {{ status ?? 'Not responded' }}</span
+                    >
                   </div>
                 </div>
 
@@ -230,7 +289,7 @@
                     type="button"
                     class="btn btn-sm btn-subtle"
                     [class.btn-primary]="status === 'GOING'"
-                    [disabled]="ev.isFull && status !== 'GOING'"
+                    [disabled]="pending() || (ev.isFull && status !== 'GOING')"
                     (click)="onDogRsvp(ev.id, dog.id, 'GOING')"
                   >
                     ✓ Going
@@ -239,6 +298,7 @@
                     type="button"
                     class="btn btn-sm btn-subtle"
                     [class.btn-primary]="status === 'MAYBE'"
+                    [disabled]="pending()"
                     (click)="onDogRsvp(ev.id, dog.id, 'MAYBE')"
                   >
                     ? Maybe
@@ -247,6 +307,7 @@
                     type="button"
                     class="btn btn-sm btn-subtle"
                     [class.btn-primary]="status === 'NOT_GOING'"
+                    [disabled]="pending()"
                     (click)="onDogRsvp(ev.id, dog.id, 'NOT_GOING')"
                   >
                     ✕ Not Going
@@ -261,26 +322,30 @@
 
     <!-- Participating Dogs List -->
     <div class="card participants-card stack">
-      <div class="row" style="gap: 0.5rem; align-items: center;">
-        <span style="font-size: 1.2rem;">🐾</span>
+      <div class="row" style="gap: 0.5rem; align-items: center">
+        <span style="font-size: 1.2rem">🐾</span>
         <h2 class="section-title">
-          Participating Dogs ({{ ev.participants.length }} responses · {{ ev.goingDogsCount }} confirmed GOING)
+          Participating Dogs ({{ ev.participants.length }} responses ·
+          {{ ev.goingDogsCount }} confirmed GOING)
         </h2>
       </div>
 
       @if (ev.participants.length === 0) {
-        <p class="muted" style="margin: 0;">No dog RSVPs yet. Be the first to join!</p>
+        <p class="muted" style="margin: 0">No dog RSVPs yet. Be the first to join!</p>
       } @else {
         <div class="stack participant-list">
           @for (p of ev.participants; track p.rsvp.id) {
-            <div class="row participant-item" style="justify-content: space-between; align-items: center;">
-              <div class="row" style="gap: 0.75rem; align-items: center;">
+            <div
+              class="row participant-item"
+              style="justify-content: space-between; align-items: center"
+            >
+              <div class="row" style="gap: 0.75rem; align-items: center">
                 <span class="part-avatar">🐕</span>
                 <div>
                   <a [routerLink]="['/dogs', p.dog.id]" class="dog-link">
                     <strong>{{ p.dog.name }}</strong>
                   </a>
-                  <span class="muted" style="font-size: 0.84rem;">
+                  <span class="muted" style="font-size: 0.84rem">
                     ({{ p.breed.name }}, {{ p.dog.size }}, {{ p.dog.temperament }}) · Owner:
                     <a [routerLink]="['/users', p.owner.id]" class="owner-link">
                       {{ p.owner.firstName }} {{ p.owner.lastName }}
@@ -306,24 +371,23 @@
     <!-- Owner Invitations (for private playdates or organizers) -->
     @if (ev.invitations.length > 0 || (ev.isOrganizer && ev.status === 'ACTIVE')) {
       <div class="card stack invitations-management-card">
-        <div class="row" style="gap: 0.5rem; align-items: center;">
-          <span style="font-size: 1.2rem;">💌</span>
+        <div class="row" style="gap: 0.5rem; align-items: center">
+          <span style="font-size: 1.2rem">💌</span>
           <h2 class="section-title">Owner Invitations ({{ ev.invitations.length }})</h2>
         </div>
 
         @if (ev.invitations.length > 0) {
           <div class="stack invitations-list">
-            @for (invItem of ev.invitations; track invItem.invitation.id) {
-              <div class="row inv-item" style="justify-content: space-between; align-items: center;">
+            @for (invItem of ev.invitations; track invItem.user.id) {
+              <div class="row inv-item" style="justify-content: space-between; align-items: center">
                 <a [routerLink]="['/users', invItem.user.id]" class="owner-link">
                   <strong>{{ invItem.user.firstName }} {{ invItem.user.lastName }}</strong>
-                  <span class="muted"> ({{ invItem.user.neighborhood }})</span>
+                  <span class="muted"> ({{ neighborhood(invItem.user) }})</span>
                 </a>
                 <span
                   class="badge"
                   [class.badge-warn]="invItem.invitation.status === 'PENDING'"
                   [class.badge-success]="invItem.invitation.status === 'ACCEPTED'"
-                  [class.badge-danger]="invItem.invitation.status === 'DECLINED'"
                 >
                   {{ invItem.invitation.status }}
                 </span>
@@ -332,26 +396,19 @@
           </div>
         }
 
-        @if (ev.isOrganizer && ev.status === 'ACTIVE' && invitableUsers().length > 0) {
+        @if (ev.isOrganizer && ev.status === 'ACTIVE') {
           <div class="stack additional-invites-block">
-            <strong style="font-size: 0.92rem;">Invite Additional Cluj Owners:</strong>
-            <div class="grid-2 checkboxes-grid">
-              @for (user of invitableUsers(); track user.id) {
-                <label class="row invite-checkbox-label">
-                  <input
-                    type="checkbox"
-                    [checked]="isExtraInviteSelected(user.id)"
-                    (change)="toggleExtraInvite(user.id)"
-                  />
-                  <span>{{ user.firstName }} {{ user.lastName }} ({{ user.neighborhood }})</span>
-                </label>
-              }
-            </div>
+            <strong style="font-size: 0.92rem">Invite Additional Cluj Owners:</strong>
+            <app-event-owner-picker
+              [(selectedIds)]="extraInviteUserIds"
+              [excludedIds]="invitedIds()"
+              [disabled]="pending()"
+            />
             <div>
               <button
                 type="button"
                 class="btn btn-primary btn-sm"
-                [disabled]="extraInviteUserIds().length === 0"
+                [disabled]="pending() || extraInviteUserIds().length === 0"
                 (click)="onSendAdditionalInvites(ev.id)"
               >
                 Send Invitations
@@ -365,7 +422,13 @@
 } @else {
   <section class="card empty-state stack">
     <div class="empty-icon">📅❓</div>
-    <h1 style="margin: 0; font-size: 1.4rem;">Event Not Found or Private</h1>
+    <h1 style="margin: 0; font-size: 1.4rem">Event Not Found or Private</h1>
+    @if (loadError(); as error) {
+      <p class="error-text" role="alert">{{ error }}</p>
+      <button type="button" class="btn btn-subtle" (click)="eventResource.reload()">
+        Retry event
+      </button>
+    }
     <p class="muted">This event does not exist or is a private playdate you are not invited to.</p>
     <div>
       <a class="btn btn-primary btn-sm" routerLink="/events">&larr; Back to Events</a>
