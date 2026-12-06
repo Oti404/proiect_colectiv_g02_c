@@ -22,6 +22,11 @@ export class EventService {
   private readonly auth = inject(DemoAuthService);
   private readonly userService = inject(UserService);
 
+  /** Temporary place selector for the Events demo, until Events moves to the API. */
+  getDemoPlaces() {
+    return this.store.state().places;
+  }
+
   readonly pendingInvitationsCount = computed<number>(() => {
     const me = this.auth.currentUser();
     if (!me) {

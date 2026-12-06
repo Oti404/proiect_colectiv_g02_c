@@ -3,13 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { EventType, Visibility } from '../../core/models';
 import { offsetDemoLocalDateTime } from '../../shared/utils/date.util';
-import {
-  DemoAuthService,
-  DogService,
-  EventService,
-  PlaceService,
-  UserService,
-} from '../../core/services';
+import { DemoAuthService, DogService, EventService, UserService } from '../../core/services';
 
 function toDateTimeLocalString(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -28,7 +22,6 @@ export class EventFormPageComponent {
   private readonly eventService = inject(EventService);
   private readonly dogService = inject(DogService);
   private readonly userService = inject(UserService);
-  private readonly placeService = inject(PlaceService);
 
   // Route & query params bound via withComponentInputBinding()
   readonly id = input<string>();
@@ -38,7 +31,7 @@ export class EventFormPageComponent {
   readonly placeId = input<string>();
 
   readonly myDogs = this.dogService.myDogs;
-  readonly places = computed(() => this.placeService.getPlaces('ALL'));
+  readonly places = computed(() => this.eventService.getDemoPlaces());
   readonly otherUsers = computed(() => this.userService.getOtherUsers());
 
   readonly isEditMode = computed(() => Boolean(this.id()));
