@@ -7,7 +7,9 @@ import { FeedPageComponent } from '../../features/feed/feed-page';
 import { authInterceptor } from '../api/auth.interceptor';
 import { ApiError, ApiModel } from '../api/api.types';
 import { AuthService, AuthUser } from '../auth/auth.service';
-import { DEMO_POST_IMAGES } from '../../features/feed/demo-post-images';
+
+const POST_IMAGE_URL =
+  '/api/uploads/11111111-1111-4111-8111-111111111111_22222222-2222-4222-8222-222222222222.png';
 import { ApiComment, ApiPost, FeedService } from './feed.service';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -155,8 +157,8 @@ describe('Feed (API)', () => {
       expect(await result).toEqual({ items: [post()], meta: meta(2, 11, 2) });
     });
 
-    it('creates a typed post with an actual dog UUID and the existing SVG', async () => {
-      const draft = { content: 'Park', dogId: DOG_ID, imageUrl: DEMO_POST_IMAGES[0]!.dataUri };
+    it('creates a typed post with an actual dog UUID and an uploaded image', async () => {
+      const draft = { content: 'Park', dogId: DOG_ID, imageUrl: POST_IMAGE_URL };
       const result = firstValueFrom(TestBed.inject(FeedService).createPost(draft));
       const req = http.expectOne('/api/posts');
       expect(req.request.method).toBe('POST');
@@ -223,7 +225,7 @@ describe('Feed (API)', () => {
       expect(fixture.nativeElement.textContent).toContain('Loading community posts');
       expect(fixture.nativeElement.textContent).not.toContain('No Posts Visible');
       http.expectOne('/api/users/' + USER_ID).flush({ data: { ...user, dogs: [dog] } });
-      await flushFeed([post({ canDelete: false, imageUrl: DEMO_POST_IMAGES[0]!.dataUri })]);
+      await flushFeed([post({ canDelete: false, imageUrl: POST_IMAGE_URL })]);
       const html = fixture.nativeElement as HTMLElement;
       expect(html.textContent).toContain('Ana Pop');
       expect(html.textContent).toContain('Rex');
@@ -231,9 +233,7 @@ describe('Feed (API)', () => {
       expect(html.textContent).not.toContain('Delete Post');
       expect(html.querySelector(`a[href="/dogs/${DOG_ID}"]`)).not.toBeNull();
       expect(html.querySelector(`a[href="/users/${USER_ID}"]`)).not.toBeNull();
-      expect(html.querySelector('img.post-photo-img')?.getAttribute('src')).toBe(
-        DEMO_POST_IMAGES[0]!.dataUri,
-      );
+      expect(html.querySelector('img.post-photo-img')?.getAttribute('src')).toBe(POST_IMAGE_URL);
     });
 
     it('shows an empty state for an empty backend page', async () => {
@@ -274,7 +274,7 @@ describe('Feed (API)', () => {
       expect(fixture.componentInstance.posts()).toEqual([post()]);
     });
 
-    it('validates whitespace, length, image size and real dog selection before submission', async () => {
+    it('validates whitespace, length and real dog selection before submission', async () => {
       const page = await openFeed();
       page.postForm.setValue({ content: '   ', dogId: '', imageUrl: '' });
       page.onCreatePost();
@@ -282,19 +282,19 @@ describe('Feed (API)', () => {
       page.postForm.setValue({
         content: 'x'.repeat(2001),
         dogId: 'dog-rex',
-        imageUrl: 'x'.repeat(100001),
+        imageUrl: '',
       });
       page.onCreatePost();
-      expect(Object.keys(page.postFieldErrors()).sort()).toEqual(['content', 'dogId', 'imageUrl']);
+      expect(Object.keys(page.postFieldErrors()).sort()).toEqual(['content', 'dogId']);
       http.expectNone((req) => req.method === 'POST');
     });
 
-    it('publishes a post once, with real dog and SVG, then reloads the first page', async () => {
+    it('publishes a post once, with real dog and uploaded image, then reloads the first page', async () => {
       const page = await openFeed();
       page.postForm.setValue({
         content: '  A new walk  ',
         dogId: DOG_ID,
-        imageUrl: DEMO_POST_IMAGES[0]!.dataUri,
+        imageUrl: POST_IMAGE_URL,
       });
       page.onCreatePost();
       page.onCreatePost();
@@ -303,7 +303,7 @@ describe('Feed (API)', () => {
       expect(req.request.body).toEqual({
         content: 'A new walk',
         dogId: DOG_ID,
-        imageUrl: DEMO_POST_IMAGES[0]!.dataUri,
+        imageUrl: POST_IMAGE_URL,
       });
       req.flush({ data: post({ content: 'A new walk' }) });
       TestBed.tick();
@@ -311,6 +311,15 @@ describe('Feed (API)', () => {
       expect(page.postForm.controls.content.value).toBe('');
       expect(page.posts()[0]?.content).toBe('A new walk');
       expect(page.postSuccess()).toContain('published');
+    });
+
+    it('does not publish while the post image is still uploading', async () => {
+      const page = await openFeed();
+      page.postForm.controls.content.setValue('Wait for the photo');
+      page.imageUploading.set(true);
+      page.onCreatePost();
+      http.expectNone((req) => req.url === '/api/posts' && req.method === 'POST');
+      expect(page.isPending('create')).toBe(false);
     });
 
     it('preserves the post draft and displays API field errors when creation fails', async () => {

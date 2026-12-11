@@ -69,31 +69,24 @@
           </div>
 
           <div class="field">
-            <label for="feed-image">Attach Demo Photo (optional)</label>
+            <label for="feed-image">Photo (optional)</label>
+            <app-image-picker
+              inputId="feed-image"
+              previewAlt="Photo for the new post"
+              formControlName="imageUrl"
+              (uploadingChange)="imageUploading.set($event)"
+            />
             @if (postFieldErrors()['imageUrl']; as error) {
               <span class="error-text" role="alert">{{ error }}</span>
             }
-            <select id="feed-image" formControlName="imageUrl">
-              <option value="">No photo</option>
-              @for (img of demoImages; track img.id) {
-                <option [value]="img.dataUri">{{ img.label }}</option>
-              }
-            </select>
           </div>
         </div>
-
-        @if (postForm.controls.imageUrl.value; as previewSrc) {
-          <div class="photo-preview-box">
-            <span class="preview-label">Selected demo photo preview:</span>
-            <img [src]="previewSrc" alt="Selected demo post preview" class="photo-preview-img" />
-          </div>
-        }
 
         <div class="post-submit-row">
           <button
             type="submit"
             class="btn btn-primary"
-            [disabled]="busy() || feedResource.isLoading()"
+            [disabled]="busy() || feedResource.isLoading() || imageUploading()"
           >
             {{ isPending('create') ? 'Publishing…' : 'Publish Post' }}
           </button>

@@ -5,6 +5,7 @@ import type { UpdateMeInput } from "../schemas/users.schemas.js";
 import { roundLocation } from "../utils/geo.js";
 import { HttpError, notFound } from "../utils/http-error.js";
 import { isBlockedEitherWay } from "./block.service.js";
+import { deleteAllUploadsOf, deleteReplacedUpload } from "./uploads.service.js";
 import { publicUserSelect, selfUserSelect, type PublicUser, type SelfUser } from "./user-selects.js";
 
 export { getSelf } from "./auth.service.js";
@@ -21,7 +22,13 @@ export async function updateMe(userId: string, input: UpdateMeInput): Promise<Se
     data.approxLongitude = longitude;
   }
 
-  return prisma.user.update({ where: { id: userId }, data, select: selfUserSelect });
+  const previous =
+    input.avatarUrl !== undefined
+      ? await prisma.user.findUnique({ where: { id: userId }, select: { avatarUrl: true } })
+      : null;
+  const updated = await prisma.user.update({ where: { id: userId }, data, select: selfUserSelect });
+  await deleteReplacedUpload(previous?.avatarUrl, updated.avatarUrl, userId);
+  return updated;
 }
 
 // Câinii afișați pe profilul public.
@@ -69,7 +76,7 @@ export async function deleteMe(userId: string, password: string): Promise<{ canc
     throw new HttpError(403, "INVALID_PASSWORD", "The password is incorrect");
   }
 
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const cancelled = await tx.event.updateMany({
       where: { organizerId: userId, status: EventStatus.ACTIVE },
       data: { status: EventStatus.CANCELLED },
@@ -77,4 +84,7 @@ export async function deleteMe(userId: string, password: string): Promise<{ canc
     await tx.user.delete({ where: { id: userId } });
     return { cancelledEvents: cancelled.count };
   });
+  // Imaginile încărcate (avatar, câini, postări) dispar odată cu contul.
+  await deleteAllUploadsOf(userId);
+  return result;
 }

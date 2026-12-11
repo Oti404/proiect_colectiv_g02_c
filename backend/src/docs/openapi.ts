@@ -31,6 +31,7 @@ import {
 import { createReportSchemas } from "../schemas/reports.schemas.js";
 import { deleteMeSchemas, getUserSchemas, updateMeSchemas } from "../schemas/users.schemas.js";
 import type { RequestSchemas } from "../middleware/validate.js";
+import { UPLOAD_CONTENT_TYPES } from "../services/uploads.service.js";
 
 /**
  * Specificația OpenAPI 3.1 a API-ului, servită la /api/docs (Swagger UI) și /api/docs/openapi.json.
@@ -973,6 +974,43 @@ Object.assign(paths, {
       response: { status: 200, description: "Totalul", schema: dataOf(obj({ count: int })) },
     }),
   },
+
+  "/uploads/images": {
+    post: {
+      ...op({
+        tag: "Uploads",
+        summary: "Încarcă o imagine (avatar, poza câinelui, poza unei postări)",
+        description:
+          "Body-ul e chiar fișierul, cu `Content-Type: image/jpeg` (sau `image/png`, `image/gif`, `image/webp`), " +
+          "maximum 5 MB. Tipul se verifică după conținut (`415 UNSUPPORTED_IMAGE`); prea mare → `413 PAYLOAD_TOO_LARGE`. " +
+          "`url`-ul primit se pune apoi în `avatarUrl`, `photoUrl` sau `imageUrl`. Imaginea înlocuită sau a unei " +
+          "resurse șterse se șterge automat.",
+        response: { status: 201, description: "Imaginea salvată", schema: dataOf(obj({ url: str })) },
+        errors: [400],
+      }),
+      requestBody: {
+        required: true,
+        content: Object.fromEntries(
+          Object.values(UPLOAD_CONTENT_TYPES).map((type) => [type, { schema: { type: "string", format: "binary" } }]),
+        ),
+      },
+    },
+  },
+  "/uploads/{file}": {
+    get: {
+      ...op({ tag: "Uploads", summary: "O imagine încărcată (publică, fără token)", public: true, errors: [404] }),
+      parameters: [{ name: "file", in: "path", required: true, schema: str }],
+      responses: {
+        200: {
+          description: "Imaginea",
+          content: Object.fromEntries(
+            Object.values(UPLOAD_CONTENT_TYPES).map((type) => [type, { schema: { type: "string", format: "binary" } }]),
+          ),
+        },
+        404: ERRORS[404],
+      },
+    },
+  },
 });
 
 export const openApiDocument = {
@@ -1002,6 +1040,7 @@ export const openApiDocument = {
     { name: "Blocks", description: "Blocarea utilizatorilor" },
     { name: "Reports", description: "Raportarea utilizatorilor și a postărilor" },
     { name: "Messaging", description: "Conversații și mesaje" },
+    { name: "Uploads", description: "Imaginile încărcate" },
   ],
   paths,
   components,

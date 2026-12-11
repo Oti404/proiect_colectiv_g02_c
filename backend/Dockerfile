@@ -14,6 +14,8 @@ ENV NODE_ENV=production
 COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
+# Folderul imaginilor încărcate (în compose e un volum); trebuie să fie al utilizatorului node.
+RUN mkdir -p uploads && chown node:node uploads
 USER node
 EXPOSE 3000
 CMD ["node", "dist/server.js"]

@@ -7,9 +7,9 @@ import { Observable, finalize } from 'rxjs';
 import { ApiError, ApiModel } from '../../core/api/api.types';
 import { AuthService } from '../../core/auth/auth.service';
 import { nearestNeighborhood } from '../../core/auth/neighborhoods';
-import { DEMO_POST_IMAGES } from './demo-post-images';
 import { UserService } from '../../core/services/user.service';
 import { ApiPost, FeedService } from '../../core/services/feed.service';
+import { ImagePickerComponent } from '../../shared/components/image-picker';
 
 function feedError(err: unknown): string {
   switch (ApiError.from(err).code) {
@@ -32,7 +32,7 @@ function feedError(err: unknown): string {
 
 @Component({
   selector: 'app-feed-page',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe, ImagePickerComponent],
   templateUrl: './feed-page.html',
 })
 export class FeedPageComponent {
@@ -44,7 +44,8 @@ export class FeedPageComponent {
   private session = 0;
 
   readonly currentUser = this.auth.user;
-  readonly demoImages = DEMO_POST_IMAGES;
+  /** Cât timp poza postării se încarcă, nu publicăm (am pierde poza). */
+  readonly imageUploading = signal(false);
   readonly page = signal(1);
   readonly feedResource = rxResource({
     params: () =>
@@ -85,7 +86,7 @@ export class FeedPageComponent {
   readonly postForm = this.fb.nonNullable.group({
     content: ['', [Validators.required, Validators.maxLength(2000)]],
     dogId: [''],
-    imageUrl: ['', Validators.maxLength(100_000)],
+    imageUrl: [''],
   });
 
   constructor() {
@@ -132,6 +133,7 @@ export class FeedPageComponent {
 
   onCreatePost(): void {
     if (this.busy() || this.feedResource.isLoading() || !this.currentUser()) return;
+    if (this.imageUploading()) return;
     this.postError.set(null);
     this.postSuccess.set(null);
     this.postFieldErrors.set({});
@@ -141,7 +143,6 @@ export class FeedPageComponent {
     if (!content) fields['content'] = 'Post content cannot be empty.';
     else if (content.length > 2000)
       fields['content'] = 'Post content must be at most 2000 characters.';
-    if (raw.imageUrl.length > 100_000) fields['imageUrl'] = 'Image must be at most 100 KB.';
     if (raw.dogId && !this.myDogs().some((d) => d.id === raw.dogId))
       fields['dogId'] = 'Choose one of your available dogs.';
     if (Object.keys(fields).length) {

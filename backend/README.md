@@ -135,9 +135,17 @@ Coduri de eroare folosite deja: `VALIDATION_ERROR` (400, cu lista de câmpuri î
 
 Funcțiile din `services/` primesc opțional ca ultim parametru un `db: DbClient`, ca să poată fi folosite și într-o tranzacție: `prisma.$transaction(async (tx) => { await isBlockedEitherWay(a, b, tx); ... })`.
 
+## Imagini încărcate
+
+`POST /api/uploads/images` primește imaginea direct ca body (`Content-Type: image/jpeg`, `image/png`, `image/gif` sau `image/webp`, maximum 5 MB) și răspunde cu `{ data: { url } }`. URL-ul (`/api/uploads/<ownerId>_<uuid>.<ext>`) se pune apoi în `avatarUrl`, `photoUrl` sau `imageUrl`. Tipul se verifică după conținut, nu după header; SVG nu e acceptat.
+
+- Fișierele stau în `UPLOAD_DIR` (implicit `backend/uploads/`, ignorat de git; în Docker volumul `uploads`).
+- `GET /api/uploads/<nume>` e public (un `<img>` nu poate trimite token-ul); numele sunt aleatoare.
+- Imaginea înlocuită sau a unui câine / unei postări șterse se șterge automat, la fel toate imaginile unui cont șters. Un utilizator nu poate șterge imaginile altuia.
+
 ## Docker
 
-Imaginea se construiește din `Dockerfile` în două etape: prima compilează TypeScript-ul, iar a doua păstrează doar `dist/` și pachetele de producție, ca imaginea să fie mică. Se pornește din rădăcina repo-ului cu `docker compose up -d --build backend`.
+Imaginea se construiește din `Dockerfile` în două etape: prima compilează TypeScript-ul, iar a doua păstrează doar `dist/` și pachetele de producție, ca imaginea să fie mică. Se pornește din rădăcina repo-ului cu `docker compose up -d --build backend`. Imaginile încărcate stau în volumul `uploads` și rămân după rebuild.
 
 ## Reguli
 - Instalați Prisma explicit pe versiunea 7: `npm install prisma@7 @prisma/client@7`. Eticheta `latest` de pe npm poate arăta spre o versiune de test.

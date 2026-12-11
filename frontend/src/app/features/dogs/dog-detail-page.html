@@ -140,7 +140,11 @@
       <div class="row owner-card-inner" style="justify-content: space-between; align-items: center">
         <div class="row owner-identity-block" style="gap: 0.85rem">
           <div class="owner-avatar">
-            {{ info.owner.firstName.charAt(0) }}{{ info.owner.lastName.charAt(0) }}
+            @if (info.owner.avatarUrl) {
+              <img [src]="info.owner.avatarUrl" alt="" />
+            } @else {
+              {{ info.owner.firstName.charAt(0) }}{{ info.owner.lastName.charAt(0) }}
+            }
           </div>
           <div>
             <strong class="owner-full-name"

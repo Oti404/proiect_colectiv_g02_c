@@ -3,6 +3,7 @@ import { prisma, type DbClient } from "../lib/prisma.js";
 import { forbidden, notFound } from "../utils/http-error.js";
 import { isBlockedEitherWay } from "./block.service.js";
 import { breedSelect } from "./breeds.service.js";
+import { deleteOwnUpload, deleteReplacedUpload } from "./uploads.service.js";
 
 const publicOwnerSelect = {
   id: true,
@@ -86,7 +87,7 @@ export async function createDog(ownerId: string, input: CreateDogInput, db: DbCl
 export async function updateDog(ownerId: string, dogId: string, patch: UpdateDogInput, db: DbClient = prisma) {
   const existing = await db.dog.findUnique({
     where: { id: dogId },
-    select: { id: true, ownerId: true },
+    select: { id: true, ownerId: true, photoUrl: true },
   });
 
   if (!existing) {
@@ -100,19 +101,23 @@ export async function updateDog(ownerId: string, dogId: string, patch: UpdateDog
     await ensureBreedExists(patch.breedId, db);
   }
 
-  return db.dog.update({
+  const updated = await db.dog.update({
     where: { id: dogId },
     data: patch,
     include: {
       breed: { select: breedSelect },
     },
   });
+  if (patch.photoUrl !== undefined) {
+    await deleteReplacedUpload(existing.photoUrl, updated.photoUrl, ownerId);
+  }
+  return updated;
 }
 
 export async function deleteDog(ownerId: string, dogId: string, db: DbClient = prisma): Promise<void> {
   const existing = await db.dog.findUnique({
     where: { id: dogId },
-    select: { id: true, ownerId: true },
+    select: { id: true, ownerId: true, photoUrl: true },
   });
 
   if (!existing) {
@@ -123,4 +128,5 @@ export async function deleteDog(ownerId: string, dogId: string, db: DbClient = p
   }
 
   await db.dog.delete({ where: { id: dogId } });
+  await deleteOwnUpload(existing.photoUrl, ownerId);
 }

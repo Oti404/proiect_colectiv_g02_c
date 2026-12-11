@@ -9,6 +9,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { NEIGHBORHOODS, coordinatesOf, nearestNeighborhood } from '../../core/auth/neighborhoods';
 import { DogSize, Sex, Temperament } from '../../core/models';
 import { DogService, UserService } from '../../core/services';
+import { ImagePickerComponent } from '../../shared/components/image-picker';
 import { formatDogAge } from '../../shared/utils/dog-age.util';
 
 type PublicDog = ApiModel<'PublicProfile'>['dogs'][number];
@@ -33,7 +34,7 @@ function profileErrorMessage(err: unknown, fallback: string): string {
 
 @Component({
   selector: 'app-profile-page',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, ImagePickerComponent],
   templateUrl: './profile-page.html',
 })
 export class ProfilePageComponent {
@@ -93,6 +94,7 @@ export class ProfilePageComponent {
     lastName: ['', [Validators.required]],
     neighborhood: ['Centru', [Validators.required]],
     bio: [''],
+    avatarUrl: [''],
   });
 
   readonly dogForm = this.fb.nonNullable.group({
@@ -105,6 +107,10 @@ export class ProfilePageComponent {
     neutered: [false],
     photoUrl: [''],
   });
+
+  /** Cât timp o imagine se încarcă, butonul de salvare e dezactivat (am pierde imaginea). */
+  readonly avatarUploading = signal(false);
+  readonly dogPhotoUploading = signal(false);
 
   readonly deleteAccountForm = this.fb.nonNullable.group({
     password: ['', [Validators.required]],
@@ -127,6 +133,7 @@ export class ProfilePageComponent {
           lastName: user.lastName,
           neighborhood: nearestNeighborhood(user.approxLatitude, user.approxLongitude),
           bio: user.bio ?? '',
+          avatarUrl: user.avatarUrl ?? '',
         },
         { emitEvent: false },
       );
@@ -151,6 +158,7 @@ export class ProfilePageComponent {
   onSaveProfile(): void {
     this.profileMessage.set(null);
     this.profileError.set(null);
+    if (this.avatarUploading()) return;
     if (this.profileForm.invalid) {
       this.profileForm.markAllAsTouched();
       return;
@@ -165,6 +173,7 @@ export class ProfilePageComponent {
         firstName: raw.firstName.trim(),
         lastName: raw.lastName.trim(),
         bio: raw.bio.trim() ? raw.bio.trim() : null,
+        avatarUrl: raw.avatarUrl || null,
         latitude: coords.latitude,
         longitude: coords.longitude,
       })
@@ -225,6 +234,7 @@ export class ProfilePageComponent {
 
   onSubmitDog(): void {
     this.dogFormError.set(null);
+    if (this.dogPhotoUploading()) return;
     if (this.dogForm.invalid) {
       this.dogForm.markAllAsTouched();
       return;

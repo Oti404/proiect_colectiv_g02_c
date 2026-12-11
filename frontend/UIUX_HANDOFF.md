@@ -56,7 +56,7 @@ Toate rutele sunt definite în [`src/app/app.routes.ts`](src/app/app.routes.ts),
 2. **Search & Profiles (`SearchService`, `DogService`, `UserService`):**
    - Filtrare după text, rasă, talie (`SMALL`, `MEDIUM`, `LARGE`, `GIANT`), temperament (`FRIENDLY`, `PLAYFUL`, `SHY`, `REACTIVE`), grupă de vârstă, `neuteredOnly` și rază `maxDistanceKm` (calculate de backend).
    - Backend-ul exclude propriii câini și utilizatorii blocați în ambele sensuri.
-   - `ProfilePageComponent`: editare nume, cartier (actualizează coordonatele aproximative), bio; adăugare / editare / ștergere câini proprii cu confirmare inline.
+   - `ProfilePageComponent`: editare nume, cartier (actualizează coordonatele aproximative), bio și poză de profil; adăugare / editare / ștergere câini proprii (cu poză) cu confirmare inline.
    - `Block` / `Unblock` între utilizatori, cu ascundere mutuală în Search, Profil, Events, Messages și Feed.
 
 3. **Events, Private Invitations & Dog RSVP (`EventService`):**
@@ -81,7 +81,7 @@ Toate rutele sunt definite în [`src/app/app.routes.ts`](src/app/app.routes.ts),
    - CRUD fișe medicale (`VACCINE`, `DEWORMING`, `VET_VISIT`, `WEIGHT`) cu filtrare pe tip și validări (`nextDueDate >= date`, `weightKg > 0`).
 
 6. **Social Feed (`FeedService`, `FeedPageComponent`):**
-   - Postări cu conținut obligatoriu, tag opțional pe un câine propriu și imagine opțională aleasă dintr-o listă predefinită (`features/feed/demo-post-images.ts`, maximum 100 KB).
+   - Postări cu conținut obligatoriu, tag opțional pe un câine propriu și imagine opțională încărcată de pe dispozitiv.
    - Avatar sau inițiale fallback, link către profilul autorului (`/users/:id`) și câinele etichetat (`/dogs/:id`).
    - `Like` / `Unlike`, comentarii, ștergere permisă exclusiv autorului cu confirmare inline.
 
@@ -98,6 +98,7 @@ Structura proiectului în `frontend/src/app/`:
 - `core/auth/` — `AuthService` (sesiunea curentă ca signal), `authGuard` / `guestGuard`, conturile demo și lista de cartiere.
 - `core/services/` — Servicii de domeniu peste `ApiService` (`UserService`, `DogService`, `SearchService`, `EventService`, `MessageService`, `CareService`, `FeedService`, `PlaceService`), cu teste `*.spec.ts` bazate pe `HttpTestingController`.
 - `core/models/` — Enum-urile comune (`enums.ts`). Tipurile de date vin din `ApiModel<'X'>`.
+- `shared/components/` — `ImagePickerComponent` (`<app-image-picker formControlName="...">`): alege o imagine, o încarcă imediat prin `UploadService` (`POST /uploads/images`) și pune URL-ul primit în control; anunță formularul prin `uploadingChange` cât timp upload-ul e în curs.
 - `shared/utils/` — Utilitare pure: `dog-age.util.ts`, `distance.util.ts`.
 - `features/` — Componentele de pagină, organizate pe domeniu (`auth/`, `search/`, `dogs/`, `profile/`, `events/`, `messages/`, `care/`, `feed/`, `places/`).
 - `app.ts`, `app.html`, `app.scss`, `styles.scss` — App shell (header cu navbar, badge-uri, utilizatorul curent cu link la profil, Logout) și clasele CSS globale.
@@ -181,7 +182,7 @@ Walkthrough pentru prezentarea live, cu stack-ul pornit în Docker (`http://loca
 7. Înapoi la Ana, reîncarcă evenimentul și verifică faptul că `Rex` și `Luna` apar ca `GOING`.
 8. Din detaliul evenimentului sau al Lunei, apasă **Send Message** și trimite un mesaj Elenei.
 9. La Elena, verifică badge-ul `Messages` (apare în cel mult ~15 s), deschide conversația și confirmă că unread count se resetează. Răspunde; mesajul apare la Ana în câteva secunde.
-10. La Ana, deschide `/profile`, adaugă un câine nou și apoi editează-l.
+10. La Ana, deschide `/profile`, încarcă o poză de profil (apare și în header), apoi adaugă un câine nou cu poză și editează-l.
 11. Navighează la `/care`, selectează câinele și adaugă un `Weight` record cu `nextDueDate` în viitor; verifică graficul și reminder-ul.
 12. Navighează la `/feed`, creează o postare cu text, tag pe un câine propriu și opțional o imagine.
 13. La Elena, dă **Like** pe postarea Anei și adaugă un comentariu.
@@ -194,7 +195,7 @@ Walkthrough pentru prezentarea live, cu stack-ul pornit în Docker (`http://loca
 
 ## J. Known Limitations
 
-- **Fără upload real de imagini:** avatarurile folosesc inițiale dacă `avatarUrl` este `null`, iar imaginile din Feed se aleg dintr-o listă predefinită de data-URI (`features/feed/demo-post-images.ts`).
+- **Imagini:** JPEG, PNG, GIF sau WebP, maximum 5 MB, fără decupare/redimensionare. O imagine încărcată dar nesalvată (formular anulat) rămâne pe server până la ștergerea contului. Fără avatar se afișează inițialele.
 - **Fără meteo în sfatul zilnic:** sfatul din `/care` se bazează doar pe rasă și vârstă.
 - **Fără timp real prin WebSockets:** mesajele și badge-urile se actualizează prin polling (4–15 s).
 - **Map fără hartă interactivă:** `/map` este un director (listă + filtre + detalii), fără Leaflet / Google Maps SDK; are link extern de directions.

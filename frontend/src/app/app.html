@@ -42,16 +42,20 @@
     <div class="demo-controls">
       @if (currentUser(); as user) {
         <a class="user-chip" routerLink="/profile" aria-label="My profile">
-          <span class="avatar-mini">{{ user.firstName.charAt(0) }}{{ user.lastName.charAt(0) }}</span>
+          <span class="avatar-mini">
+            @if (user.avatarUrl) {
+              <img [src]="user.avatarUrl" alt="" />
+            } @else {
+              {{ user.firstName.charAt(0) }}{{ user.lastName.charAt(0) }}
+            }
+          </span>
           <span class="user-name-mini">{{ user.firstName }}</span>
         </a>
       }
 
       <div class="header-actions">
         @if (isAuthenticated()) {
-          <button type="button" class="btn btn-sm btn-subtle" (click)="onLogout()">
-            Logout
-          </button>
+          <button type="button" class="btn btn-sm btn-subtle" (click)="onLogout()">Logout</button>
         }
       </div>
     </div>
