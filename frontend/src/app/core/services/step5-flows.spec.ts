@@ -3,6 +3,8 @@ import { provideRouter } from '@angular/router';
 import { routes } from '../../app.routes';
 import { EventDetailPageComponent } from '../../features/events/event-detail-page';
 import { FeedPageComponent } from '../../features/feed/feed-page';
+import { EventFormPageComponent } from '../../features/events/event-form-page';
+import { PlacesMapPageComponent } from '../../features/places/places-map-page';
 import {
   DEMO_REFERENCE_DATE_ISO,
   offsetDemoDateIso,
@@ -15,7 +17,6 @@ import { DEMO_STORAGE_KEY, DemoStateService } from '../state/demo-state.service'
 import { DemoAuthService } from './demo-auth.service';
 import { DogService } from './dog.service';
 import { EventService } from './event.service';
-import { FeedService } from './feed.service';
 
 describe('STEP 5 Final Stabilization, Map & Full E2E Demo Audit', () => {
   beforeEach(() => {
@@ -29,11 +30,10 @@ describe('STEP 5 Final Stabilization, Map & Full E2E Demo Audit', () => {
     window.localStorage.clear();
   });
 
-  it('completes the full 19-step end-to-end demo walkthrough with reload persistence and reset', async () => {
+  it('preserves the remaining demo event and dog walkthrough with reload persistence and reset', async () => {
     const auth = TestBed.inject(DemoAuthService);
     const eventService = TestBed.inject(EventService);
     const dogService = TestBed.inject(DogService);
-    const feedService = TestBed.inject(FeedService);
 
     // 1. Enter Demo as Ana Pop
     expect(auth.enterDemo('user-ana').ok).toBe(true);
@@ -87,28 +87,13 @@ describe('STEP 5 Final Stabilization, Map & Full E2E Demo Audit', () => {
 
     // 14-15. Îngrijirea (Care) e pe API acum (testată în care.service.spec.ts)
 
-    // 16-17. Create social post, switch to Elena, like & comment
-    const postRes = feedService.createPost({
-      content: 'Excited for Milo Jr. first park playdate!',
-      dogId: miloId,
-      imageUrl: null,
-    });
-    expect(postRes.ok).toBe(true);
-    const postId = postRes.data!.id;
-
-    expect(auth.switchDemoAccount('user-elena').ok).toBe(true);
-    feedService.toggleLike(postId);
-    expect(feedService.addComment(postId, 'Welcome to the pack Milo Jr.!').ok).toBe(true);
+    // Feed service and page flows are tested through HTTP in feed.service.spec.ts.
 
     // 18. Simulated refresh preserves all mutations from localStorage
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
-    const reloadedFeed = TestBed.inject(FeedService);
     const reloadedEvents = TestBed.inject(EventService);
 
-    const savedPost = reloadedFeed.getFeedPosts().find((p) => p.post.id === postId);
-    expect(savedPost?.likeCount).toBe(1);
-    expect(savedPost?.comments.length).toBe(1);
     expect(reloadedEvents.getEventById(playdateId)?.goingDogsCount).toBe(2);
 
     // 19. Reset Demo Data restores original seed dataset cleanly
@@ -116,7 +101,6 @@ describe('STEP 5 Final Stabilization, Map & Full E2E Demo Audit', () => {
     expect(TestBed.inject(DemoAuthService).currentUser()).toBeNull();
     TestBed.inject(DemoAuthService).enterDemo('user-ana');
     expect(reloadedEvents.getEventById(playdateId)).toBeUndefined();
-    expect(reloadedFeed.getFeedPosts().some((p) => p.post.id === postId)).toBe(false);
     expect(reloadedEvents.getEventById('event-1')?.status).toBe('ACTIVE');
   });
 
@@ -124,7 +108,6 @@ describe('STEP 5 Final Stabilization, Map & Full E2E Demo Audit', () => {
     const auth = TestBed.inject(DemoAuthService);
     const eventService = TestBed.inject(EventService);
     const dogService = TestBed.inject(DogService);
-    const feedService = TestBed.inject(FeedService);
 
     // Phase 2: Relative date utilities stay predictable & shift cleanly for 2027+ demos
     expect(offsetDemoDateOnly(0, DEMO_REFERENCE_DATE_ISO)).toBe('2026-11-11');
@@ -148,17 +131,8 @@ describe('STEP 5 Final Stabilization, Map & Full E2E Demo Audit', () => {
     ).toBe(false);
     expect(eventService.updateEvent('event-1', { maxParticipants: 0 }).ok).toBe(false);
 
-    // Phase 5: Deleted dog cleanup keeps event RSVPs, posts & care records consistent
-    const bellaPost = feedService.createPost({
-      content: 'Bella park snap',
-      dogId: 'dog-bella',
-      imageUrl: null,
-    });
-    expect(bellaPost.ok).toBe(true);
+    // Phase 5: Deleted dog cleanup keeps event RSVPs consistent.
     expect(dogService.removeDog('dog-bella').ok).toBe(true);
-    expect(
-      feedService.getFeedPosts().find((p) => p.post.id === bellaPost.data!.id)?.dog,
-    ).toBeNull();
     expect(
       eventService.getEventById('event-4')?.participants.some((p) => p.dog.id === 'dog-bella'),
     ).toBe(false);
@@ -171,10 +145,6 @@ describe('STEP 5 Final Stabilization, Map & Full E2E Demo Audit', () => {
     expect((eventFixture.nativeElement as HTMLElement).textContent).toContain(
       'Event Not Found or Private',
     );
-
-    const feedFixture = TestBed.createComponent(FeedPageComponent);
-    await feedFixture.whenStable();
-    expect(feedFixture.componentInstance.posts().length).toBeGreaterThan(0);
 
     // Phase 5: Corrupted localStorage falls back cleanly to initial demo seed on reload
     window.localStorage.setItem(DEMO_STORAGE_KEY, '{corrupted-json');
