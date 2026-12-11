@@ -1,4 +1,5 @@
 import "dotenv/config";
+import path from "node:path";
 import { z } from "zod";
 
 // Variabilele de mediu sunt validate o singură dată, la pornire.
@@ -12,6 +13,8 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL lipsește"),
   JWT_SECRET: z.string().optional(),
   JWT_EXPIRES_IN: z.string().default("7d"),
+  // Folderul în care se salvează imaginile încărcate (în Docker: un volum).
+  UPLOAD_DIR: z.string().min(1).default("uploads"),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -47,4 +50,5 @@ export const env = {
   databaseUrl: raw.DATABASE_URL,
   jwtSecret,
   jwtExpiresIn: raw.JWT_EXPIRES_IN,
+  uploadDir: path.resolve(raw.UPLOAD_DIR),
 } as const;

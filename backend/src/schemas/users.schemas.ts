@@ -1,7 +1,15 @@
 import { z } from "zod";
+import { uploadFileName } from "../services/uploads.service.js";
 import { bioSchema, latitudeSchema, longitudeSchema, nameSchema, uuidParam } from "./common.schemas.js";
 
-const avatarUrlSchema = z.url({ protocol: /^https?$/, error: "Must be an http(s) URL" }).max(2048);
+// Un URL http(s) extern sau o imagine încărcată prin `POST /uploads/images` (`/api/uploads/...`).
+const avatarUrlSchema = z.union(
+  [
+    z.url({ protocol: /^https?$/ }).max(2048),
+    z.string().refine((value) => uploadFileName(value) !== null),
+  ],
+  { error: "Must be an http(s) URL or an uploaded image" },
+);
 
 export const updateMeSchemas = {
   body: z

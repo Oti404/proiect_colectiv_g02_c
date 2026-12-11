@@ -1,4 +1,3 @@
-export * from './demo-auth.service';
 export * from './user.service';
 export * from './dog.service';
 export * from './search.service';
@@ -7,3 +6,4 @@ export * from './message.service';
 export * from './care.service';
 export * from './feed.service';
 export * from './place.service';
+export * from './upload.service';

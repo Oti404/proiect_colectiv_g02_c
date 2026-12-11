@@ -2796,7 +2796,7 @@ export interface paths {
                         firstName?: string;
                         lastName?: string;
                         bio?: string | null;
-                        avatarUrl?: (string | "") | null;
+                        avatarUrl?: ((string) | "") | null;
                         latitude?: number;
                         longitude?: number;
                     };
@@ -3624,6 +3624,124 @@ export interface paths {
                 };
                 /** @description Lipsește token-ul sau e invalid (`UNAUTHORIZED`, `INVALID_TOKEN`, `TOKEN_EXPIRED`) */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/uploads/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Încarcă o imagine (avatar, poza câinelui, poza unei postări)
+         * @description Body-ul e chiar fișierul, cu `Content-Type: image/jpeg` (sau `image/png`, `image/gif`, `image/webp`), maximum 5 MB. Tipul se verifică după conținut (`415 UNSUPPORTED_IMAGE`); prea mare → `413 PAYLOAD_TOO_LARGE`. `url`-ul primit se pune apoi în `avatarUrl`, `photoUrl` sau `imageUrl`. Imaginea înlocuită sau a unei resurse șterse se șterge automat.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/gif": string;
+                    "image/webp": string;
+                };
+            };
+            responses: {
+                /** @description Imaginea salvată */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                url: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Date invalide (`VALIDATION_ERROR`, `BAD_REQUEST`, `INVALID_JSON`) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Lipsește token-ul sau e invalid (`UNAUTHORIZED`, `INVALID_TOKEN`, `TOKEN_EXPIRED`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/uploads/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** O imagine încărcată (publică, fără token) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    file: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Imaginea */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/jpeg": string;
+                        "image/png": string;
+                        "image/gif": string;
+                        "image/webp": string;
+                    };
+                };
+                /** @description Nu există sau e ascunsă din cauza unui block (`NOT_FOUND`) */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };

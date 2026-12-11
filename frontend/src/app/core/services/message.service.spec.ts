@@ -108,21 +108,36 @@ describe('Messaging (API)', () => {
       expect((await result).id).toBe(CONV_ID);
     });
 
-    it('resolves a demo user id to the real user before starting (temporary bridge)', async () => {
+    it('lists chat candidates from dog owners: unique, without me, nearest first', async () => {
+      await signIn();
       const service = TestBed.inject(MessageService);
-      const result = firstValueFrom(service.startConversation('user-elena'));
+      const result = firstValueFrom(service.listChatCandidates());
 
       const search = http.expectOne((r) => r.url === '/api/search/dogs');
-      expect(search.request.params.get('q')).toBe('Rusu');
+      expect(search.request.params.get('pageSize')).toBe('100');
+      expect(search.request.params.has('maxDistanceKm')).toBe(false);
+      const owner = (id: string, firstName: string) => ({
+        id,
+        firstName,
+        lastName: 'X',
+        avatarUrl: null,
+        bio: null,
+        approxLatitude: 46.77,
+        approxLongitude: 23.59,
+      });
       search.flush({
-        data: [{ owner: { id: ELENA_ID, firstName: 'Elena', lastName: 'Rusu' } }],
-        meta: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
+        data: [
+          { owner: owner(ELENA_ID, 'Elena'), distanceKm: 3.2 },
+          { owner: owner(ANA_ID, 'Ana'), distanceKm: 0 },
+          { owner: owner(CONV_ID, 'Mihai'), distanceKm: 1.5 },
+          { owner: owner(ELENA_ID, 'Elena'), distanceKm: 3.2 },
+        ],
+        meta: { page: 1, pageSize: 100, total: 4, totalPages: 1 },
       });
 
-      const start = http.expectOne('/api/conversations');
-      expect(start.request.body).toEqual({ userId: ELENA_ID });
-      start.flush({ data: conversation() });
-      await result;
+      const candidates = await result;
+      expect(candidates.map((c) => c.firstName)).toEqual(['Mihai', 'Elena']);
+      expect(candidates[0]?.distanceKm).toBe(1.5);
     });
 
     it('uses cursors and reads hasMore from the messages meta', async () => {
@@ -162,6 +177,12 @@ describe('Messaging (API)', () => {
 
     function flushConversationList(list: ApiConversation[] = [conversation()]) {
       http.expectOne({ url: '/api/conversations', method: 'GET' }).flush({ data: list });
+      // Lista „Start new chat” (stăpânii din căutare).
+      http
+        .match((r) => r.url === '/api/search/dogs')
+        .forEach((r) =>
+          r.flush({ data: [], meta: { page: 1, pageSize: 100, total: 0, totalPages: 0 } }),
+        );
     }
 
     function flushOpenConversation(messages: ApiMessage[], hasMore = false) {

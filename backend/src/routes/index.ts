@@ -12,6 +12,7 @@ import { usersRouter } from "./users.routes.js";
 import { placesRouter } from "./places.routes.js";
 import { postsRouter } from "./posts.routes.js";
 import { searchRouter } from "./search.routes.js";
+import { uploadsRouter } from "./uploads.routes.js";
 
 // Toate rutele API, montate sub /api în app.ts.
 // Un modul nou se adaugă aici, de ex.: ["/dogs", dogsRouter],
@@ -31,6 +32,7 @@ export const apiMounts: ReadonlyArray<readonly [string, Router]> = [
   ["/users", usersRouter],
   ["/blocks", blocksRouter],
   ["/reports", reportsRouter],
+  ["/uploads", uploadsRouter],
 ];
 
 export const apiRouter = Router();

@@ -1,10 +1,11 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { EventView } from '../../core/models';
-import { EventService } from '../../core/services';
-
-type EventsTab = 'PUBLIC' | 'ORGANIZED' | 'INVITATIONS' | 'ALL';
+import { AuthService } from '../../core/auth/auth.service';
+import { nearestNeighborhood } from '../../core/auth/neighborhoods';
+import { ApiEvent, EventService, EventsTab } from '../../core/services/event.service';
+import { eventError } from './event-api-errors';
 
 @Component({
   selector: 'app-events-page',
@@ -12,37 +13,37 @@ type EventsTab = 'PUBLIC' | 'ORGANIZED' | 'INVITATIONS' | 'ALL';
   templateUrl: './events-page.html',
 })
 export class EventsPageComponent {
-  private readonly eventService = inject(EventService);
-
-  readonly activeTab = signal<EventsTab>('PUBLIC');
-  readonly pendingInvitationsCount = this.eventService.pendingInvitationsCount;
-
-  readonly publicEvents = computed(() => this.eventService.getPublicUpcomingEvents());
-  readonly organizedEvents = computed(() => this.eventService.getMyOrganizedEvents());
-  readonly invitedEvents = computed(() => this.eventService.getMyInvitedEvents());
-  readonly allVisibleEvents = computed(() => this.eventService.getVisibleEvents());
-
-  readonly displayedEvents = computed<EventView[]>(() => {
-    switch (this.activeTab()) {
-      case 'PUBLIC':
-        return this.publicEvents();
-      case 'ORGANIZED':
-        return this.organizedEvents();
-      case 'INVITATIONS':
-        return this.invitedEvents();
-      case 'ALL':
-        return this.allVisibleEvents();
-    }
+  private readonly events = inject(EventService);
+  private readonly auth = inject(AuthService);
+  readonly tab = input<string>();
+  readonly notice = input<string>();
+  readonly activeTab = linkedSignal<EventsTab>(() => {
+    const tab = this.tab();
+    return tab && ['PUBLIC', 'ORGANIZED', 'INVITATIONS', 'ALL'].includes(tab)
+      ? (tab as EventsTab)
+      : 'PUBLIC';
   });
-
+  readonly pendingInvitationsCount = this.events.pendingInvitationsCount;
+  readonly eventsResource = rxResource({
+    params: () =>
+      this.auth.user() ? { userId: this.auth.user()!.id, tab: this.activeTab() } : undefined,
+    stream: ({ params }) => this.events.list(params.tab),
+  });
+  readonly displayedEvents = computed(() =>
+    this.eventsResource.hasValue() ? this.eventsResource.value() : [],
+  );
+  readonly loadError = computed(() =>
+    this.eventsResource.error() ? eventError(this.eventsResource.error()) : null,
+  );
   setTab(tab: EventsTab): void {
     this.activeTab.set(tab);
   }
-
-  getLocationLabel(ev: EventView): string {
-    if (ev.place) {
-      return `${ev.place.name} (${ev.place.neighborhood})`;
-    }
-    return ev.locationText ?? 'Location not specified';
+  getLocationLabel(event: ApiEvent): string {
+    return event.place
+      ? `${event.place.name} (${nearestNeighborhood(event.place.latitude, event.place.longitude)})`
+      : (event.locationText ?? 'Location not specified');
+  }
+  neighborhood(owner: NonNullable<ApiEvent['organizer']>): string {
+    return nearestNeighborhood(owner.approxLatitude, owner.approxLongitude);
   }
 }

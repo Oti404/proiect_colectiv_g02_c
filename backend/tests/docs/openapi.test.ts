@@ -83,7 +83,13 @@ describe("OpenAPI document", () => {
       ];
       return Array.isArray(operation.security) && operation.security.length === 0;
     });
-    expect(publicRoutes).toEqual(["GET /breeds", "GET /health", "POST /auth/login", "POST /auth/register"]);
+    expect(publicRoutes).toEqual([
+      "GET /breeds",
+      "GET /health",
+      "GET /uploads/{file}",
+      "POST /auth/login",
+      "POST /auth/register",
+    ]);
   });
 });
 

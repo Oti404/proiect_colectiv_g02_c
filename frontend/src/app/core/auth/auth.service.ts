@@ -3,7 +3,6 @@ import { Observable, firstValueFrom, map, tap } from 'rxjs';
 import { ApiService } from '../api/api.service';
 import { ApiError, ApiModel } from '../api/api.types';
 import { TokenStorageService } from '../api/token-storage.service';
-import { DemoAuthService } from '../services/demo-auth.service';
 
 export type AuthUser = ApiModel<'SelfUser'>;
 type AuthResult = ApiModel<'AuthResult'>;
@@ -25,19 +24,11 @@ export type AuthStatus = 'unknown' | 'authenticated' | 'anonymous';
 /** Parola tuturor conturilor demo din seed-ul backend-ului. */
 export const DEMO_PASSWORD = 'pass1';
 
-/**
- * Sesiunea reală, prin `/api/auth`.
- *
- * Temporar, până se mută toate modulele pe API (pasul „Final” din planul de integrare,
- * ramura `docs/frontend-integration-tasks`),
- * utilizatorul logat e oglindit și în datele demo (`DemoAuthService.adoptApiUser`),
- * ca paginile care încă folosesc mock-urile să aibă un utilizator curent.
- */
+/** Sesiunea reală, prin `/api/auth`. */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly api = inject(ApiService);
   private readonly tokens = inject(TokenStorageService);
-  private readonly demoBridge = inject(DemoAuthService);
 
   private readonly currentUser = signal<AuthUser | null>(null);
   private readonly currentStatus = signal<AuthStatus>('unknown');
@@ -107,12 +98,10 @@ export class AuthService {
   private startSession(user: AuthUser): void {
     this.currentUser.set(user);
     this.currentStatus.set('authenticated');
-    this.demoBridge.adoptApiUser(user);
   }
 
   private endSession(): void {
     this.currentUser.set(null);
     this.currentStatus.set('anonymous');
-    this.demoBridge.logout();
   }
 }

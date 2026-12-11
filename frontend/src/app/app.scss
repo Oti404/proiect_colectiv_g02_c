@@ -54,13 +54,6 @@
   }
 }
 
-.demo-pill {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  padding: 0.15rem 0.5rem;
-}
-
 /* Navigation with emerald active indicators */
 .main-nav {
   display: flex;
@@ -121,29 +114,27 @@
   }
 }
 
-/* Demo Controls & Account Switcher */
+/* Header: utilizatorul curent și Logout */
 .demo-controls {
   display: flex;
   align-items: center;
   gap: 0.75rem;
 }
 
-.switcher-wrapper {
+.user-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
   background: var(--color-surface);
   border: 1.5px solid var(--color-border);
-  padding: 0.2rem 0.6rem 0.2rem 0.25rem;
+  padding: 0.2rem 0.75rem 0.2rem 0.25rem;
   border-radius: var(--radius-full);
   box-shadow: var(--shadow-sm);
-}
+  text-decoration: none;
 
-.switcher-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  cursor: pointer;
+  &:hover {
+    border-color: var(--color-primary-light);
+  }
 }
 
 .avatar-mini {
@@ -158,27 +149,19 @@
   align-items: center;
   justify-content: center;
   border: 1px solid #c2ded0;
+  overflow: hidden;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
 }
 
 .user-name-mini {
   font-size: 0.86rem;
   font-weight: 700;
   color: var(--color-green-dark);
-}
-
-.account-select {
-  border: none;
-  background: transparent;
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  padding: 0.15rem 0.25rem;
-  outline: none;
-
-  &:hover {
-    color: var(--color-green-dark);
-  }
 }
 
 .header-actions {

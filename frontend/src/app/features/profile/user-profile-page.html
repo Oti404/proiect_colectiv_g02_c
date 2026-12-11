@@ -19,7 +19,11 @@
       >
         <div class="row user-identity-group" style="gap: 1.15rem">
           <div class="user-large-avatar">
-            {{ view.user.firstName.charAt(0) }}{{ view.user.lastName.charAt(0) }}
+            @if (view.user.avatarUrl) {
+              <img [src]="view.user.avatarUrl" alt="" />
+            } @else {
+              {{ view.user.firstName.charAt(0) }}{{ view.user.lastName.charAt(0) }}
+            }
           </div>
           <div>
             <div class="badge-tag">

@@ -8,6 +8,7 @@ import {
   type PaginationParams,
 } from "../utils/pagination.js";
 import { getBlockedUserIds, isBlockedEitherWay } from "./block.service.js";
+import { deleteOwnUpload } from "./uploads.service.js";
 
 const publicAuthorSelect = {
   id: true,
@@ -296,7 +297,7 @@ export async function deletePost(
 ): Promise<void> {
   const post = await db.post.findUnique({
     where: { id: postId },
-    select: { id: true, authorId: true },
+    select: { id: true, authorId: true, imageUrl: true },
   });
   if (!post) {
     throw notFound("Post not found");
@@ -308,6 +309,7 @@ export async function deletePost(
   await db.post.delete({
     where: { id: postId },
   });
+  await deleteOwnUpload(post.imageUrl, viewerId);
 }
 
 export async function likePost(

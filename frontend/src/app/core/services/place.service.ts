@@ -1,24 +1,38 @@
 import { Injectable, inject } from '@angular/core';
-import { Place, PlaceType } from '../models';
-import { DemoStateService } from '../state/demo-state.service';
+import { Observable } from 'rxjs';
+import { ApiService } from '../api/api.service';
+import { ApiModel } from '../api/api.types';
+import type { paths } from '../api/schema';
+
+export type ApiPlace = ApiModel<'Place'>;
+export type ApiPlaceDetail = ApiModel<'PlaceDetail'>;
+export type ApiPlaceReview = ApiModel<'PlaceReview'>;
+export type PlaceQuery = NonNullable<paths['/places']['get']['parameters']['query']>;
+export type PlaceReviewDraft =
+  paths['/places/{id}/reviews']['post']['requestBody']['content']['application/json'];
 
 @Injectable({ providedIn: 'root' })
 export class PlaceService {
-  private readonly store = inject(DemoStateService);
+  private readonly api = inject(ApiService);
 
-  getPlaces(typeFilter: PlaceType | 'ALL' = 'ALL'): Place[] {
-    const places = this.store.state().places;
-    if (typeFilter === 'ALL') {
-      return places;
-    }
-    return places.filter((p) => p.type === typeFilter);
+  list(query: PlaceQuery = {}): Observable<ApiPlace[]> {
+    return this.api.get<ApiPlace[]>('/places', query);
   }
 
-  getPlaceById(placeId: string): Place | undefined {
-    return this.store.state().places.find((p) => p.id === placeId);
+  getById(placeId: string): Observable<ApiPlaceDetail> {
+    return this.api.get<ApiPlaceDetail>(`/places/${placeId}`);
   }
 
-  getExternalDirectionsUrl(place: Place): string {
+  createReview(placeId: string, draft: PlaceReviewDraft): Observable<ApiPlaceReview> {
+    return this.api.post<ApiPlaceReview>(`/places/${placeId}/reviews`, draft);
+  }
+
+  /** Real event context for the review selector; the Events screens are migrated separately. */
+  listReviewEvents(): Observable<ApiModel<'Event'>[]> {
+    return this.api.get<ApiModel<'Event'>[]>('/events', { tab: 'ALL' });
+  }
+
+  getExternalDirectionsUrl(place: Pick<ApiPlace, 'latitude' | 'longitude'>): string {
     return `https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}`;
   }
 }

@@ -1,7 +1,7 @@
 <section class="stack places-page-wrapper">
   <!-- Places Header & Search Filters -->
   <header class="card places-header-card stack">
-    <div class="row header-top-row" style="justify-content: space-between; align-items: flex-start;">
+    <div class="row header-top-row" style="justify-content: space-between; align-items: flex-start">
       <div>
         <div class="badge-tag">
           <span class="tag-dot"></span>
@@ -9,19 +9,27 @@
         </div>
         <h1 class="page-title">Dog-Friendly Places</h1>
         <p class="muted subtitle">
-          Curated directory of dog parks, fenced runs, pet-welcoming cafes, veterinary clinics, and pet shops.
+          Curated directory of dog parks, fenced runs, pet-welcoming cafes, veterinary clinics, and
+          pet shops.
         </p>
       </div>
-      <span class="badge badge-info directory-badge">Offline Directory Mode</span>
+      <span class="badge badge-info directory-badge">Community Directory</span>
     </div>
 
     <!-- Filters and Search Input -->
-    <div class="row filter-controls-row" style="justify-content: space-between; align-items: center;">
+    <div
+      class="row filter-controls-row"
+      style="justify-content: space-between; align-items: center"
+    >
       <div class="row category-chips-row">
         @for (opt of categoryOptions; track opt.value) {
           <button
             type="button"
-            [class]="activeCategory() === opt.value ? 'btn btn-primary btn-sm' : 'btn btn-subtle btn-sm'"
+            [class]="
+              activeCategory() === opt.value ? 'btn btn-primary btn-sm' : 'btn btn-subtle btn-sm'
+            "
+            [disabled]="submitting()"
+            [attr.aria-pressed]="activeCategory() === opt.value"
             (click)="setCategory(opt.value)"
           >
             {{ opt.label }}
@@ -33,55 +41,69 @@
         <input
           id="places-search"
           type="text"
+          maxlength="100"
+          [disabled]="submitting()"
           [value]="searchQuery()"
           (input)="onSearchInput($event)"
-          placeholder="Search name or neighborhood..."
-          aria-label="Search name or neighborhood"
+          placeholder="Search name or address..."
+          aria-label="Search name or address"
         />
       </div>
     </div>
   </header>
 
-  @if (filteredPlaces().length === 0) {
+  @if (!currentUser()) {
+    <section class="card">
+      <p>Please sign in to browse places.</p>
+      <a routerLink="/login">Sign in</a>
+    </section>
+  } @else if (placesResource.isLoading()) {
+    <section class="card" role="status">Loading places…</section>
+  } @else if (listError(); as error) {
+    <section class="card" role="alert">
+      <p class="error-text">{{ error }}</p>
+      <button type="button" class="btn btn-subtle" (click)="retryPlaces()">Retry places</button>
+    </section>
+  } @else if (filteredPlaces().length === 0) {
     <section class="card empty-state stack">
       <div class="empty-icon-dot"></div>
-      <h2 style="margin: 0; font-size: 1.35rem;">No Matching Places</h2>
+      <h2 style="margin: 0; font-size: 1.35rem">No Matching Places</h2>
       <p class="muted">Try selecting another category or clearing your search term.</p>
       <div>
-        <button
-          type="button"
-          class="btn btn-primary btn-sm"
-          (click)="setCategory('ALL'); searchQuery.set('')"
-        >
+        <button type="button" class="btn btn-primary btn-sm" (click)="resetFilters()">
           Reset Place Filters
         </button>
       </div>
     </section>
   } @else {
-    <div class="grid-2 places-main-grid" style="align-items: start;">
+    <div class="grid-2 places-main-grid" style="align-items: start">
       <!-- Places List Left Column -->
       <section class="card places-list-panel stack">
-        <div class="row" style="justify-content: space-between; align-items: center;">
+        <div class="row" style="justify-content: space-between; align-items: center">
           <h2 class="section-title">Places ({{ filteredPlaces().length }})</h2>
-          <span class="muted" style="font-size: 0.82rem;">Click to inspect details</span>
+          <span class="muted" style="font-size: 0.82rem">Click to inspect details</span>
         </div>
 
-        <ul class="stack places-items-list" style="list-style: none; padding: 0; margin: 0;">
+        <ul class="stack places-items-list" style="list-style: none; padding: 0; margin: 0">
           @for (place of filteredPlaces(); track place.id) {
-            @let isSelected = selectedPlace()?.id === place.id;
+            @let isSelected = activePlaceId() === place.id;
             <li>
               <button
                 type="button"
                 class="place-item-card stack"
                 [class.selected-place]="isSelected"
+                [disabled]="submitting()"
+                [attr.aria-pressed]="isSelected"
                 (click)="selectPlace(place.id)"
               >
-                <div class="row" style="justify-content: space-between; align-items: center;">
+                <div class="row" style="justify-content: space-between; align-items: center">
                   <strong class="place-name">{{ place.name }}</strong>
-                  <span class="badge badge-info place-type-badge">{{ formatPlaceType(place.type) }}</span>
+                  <span class="badge badge-info place-type-badge">{{
+                    formatPlaceType(place.type)
+                  }}</span>
                 </div>
-                <div class="muted place-location-meta" style="font-size: 0.86rem;">
-                  {{ place.neighborhood }}
+                <div class="muted place-location-meta" style="font-size: 0.86rem">
+                  {{ neighborhood(place) }}
                   @if (place.address) {
                     <span> · {{ place.address }}</span>
                   }
@@ -93,24 +115,36 @@
       </section>
 
       <!-- Selected Place Details Right Column -->
+      @if (detailResource.isLoading() && !selectedPlace()) {
+        <section class="card" role="status">Loading place details…</section>
+      } @else if (detailError(); as error) {
+        <section class="card" role="alert">
+          <p class="error-text">{{ error }}</p>
+          <button type="button" class="btn btn-subtle" (click)="retryDetails()">
+            Retry details
+          </button>
+        </section>
+      }
       @if (selectedPlace(); as place) {
         <section class="card place-details-panel stack">
-          <div class="row" style="justify-content: space-between; align-items: flex-start;">
+          <div class="row" style="justify-content: space-between; align-items: flex-start">
             <div>
               <div class="badge-tag">
                 <span class="tag-dot"></span>
                 <span>Location Profile</span>
               </div>
               <h2 class="place-detail-title">{{ place.name }}</h2>
-              <p class="muted place-detail-neighborhood">Cluj-Napoca · <strong>{{ place.neighborhood }}</strong></p>
+              <p class="muted place-detail-neighborhood">
+                Cluj-Napoca · <strong>{{ neighborhood(place) }}</strong>
+              </p>
             </div>
-            <div class="row" style="gap: 0.35rem;">
+            <div class="row" style="gap: 0.35rem">
               <span class="badge badge-info">{{ formatPlaceType(place.type) }}</span>
               <span class="badge badge-source">{{ place.source }}</span>
             </div>
           </div>
 
-          <div class="stack place-info-box" style="gap: 0.5rem;">
+          <div class="stack place-info-box" style="gap: 0.5rem">
             <div class="info-row">
               <strong>Address:</strong>
               <span>{{ place.address ?? 'See coordinates below' }}</span>
@@ -130,17 +164,31 @@
             @if (place.website) {
               <div class="info-row">
                 <strong>Website:</strong>
-                <a [href]="place.website" target="_blank" rel="noopener noreferrer" class="place-website-link">
+                <a
+                  [href]="place.website"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="place-website-link"
+                >
                   {{ place.website }} &rarr;
                 </a>
               </div>
             }
-            <div class="muted coords-meta" style="font-size: 0.82rem; margin-top: 0.25rem;">
+            <div class="muted coords-meta" style="font-size: 0.82rem; margin-top: 0.25rem">
               GPS Coordinates: {{ place.latitude }}, {{ place.longitude }}
             </div>
           </div>
 
-          <div class="row place-action-buttons" style="gap: 0.65rem;">
+          <p class="muted">
+            {{
+              place.averageRating === null
+                ? 'No ratings yet'
+                : (place.averageRating | number: '1.1-2') + ' / 5'
+            }}
+            · {{ place.reviewCount }} {{ place.reviewCount === 1 ? 'review' : 'reviews' }}
+          </p>
+
+          <div class="row place-action-buttons" style="gap: 0.65rem">
             <a
               class="btn btn-subtle btn-sm"
               [href]="getDirectionsUrl(place)"
@@ -157,6 +205,107 @@
               Create Event Here
             </a>
           </div>
+          <section class="stack" aria-label="Place reviews">
+            <h3 class="section-title">Community Reviews</h3>
+            @if (detailResource.isLoading()) {
+              <p class="muted" role="status">Refreshing reviews…</p>
+            }
+            @if (place.reviews.length === 0) {
+              <p class="muted">No reviews yet.</p>
+            } @else {
+              <ul class="stack" style="list-style: none; padding: 0; margin: 0">
+                @for (review of place.reviews; track review.id) {
+                  <li class="stack place-info-box">
+                    <div class="row" style="justify-content: space-between">
+                      <a [routerLink]="['/users', review.user.id]"
+                        >{{ review.user.firstName }} {{ review.user.lastName }}</a
+                      >
+                      <strong>{{ review.rating }} / 5</strong>
+                    </div>
+                    <span class="muted">{{ review.createdAt | date: 'medium' }}</span>
+                    <div class="row">
+                      @for (tag of review.tags; track $index) {
+                        <span class="badge badge-info">{{ tag }}</span>
+                      }
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+            @if (reviewError(); as error) {
+              <p class="error-text" role="alert">{{ error }}</p>
+            }
+            @if (reviewSuccess(); as success) {
+              <p class="alert-success" role="status">{{ success }}</p>
+            }
+            @if (reviewEventsResource.isLoading()) {
+              <p class="muted" role="status">Loading your review events…</p>
+            } @else if (reviewEventsResource.error()) {
+              <p class="error-text" role="alert">Could not load your events for reviews.</p>
+              <button type="button" class="btn btn-subtle btn-sm" (click)="retryReviewEvents()">
+                Retry review events
+              </button>
+            } @else if (reviewEvents().length === 0) {
+              <p class="muted">
+                Reviews are available for events you organized or joined with a GOING dog at this
+                place, once per event.
+              </p>
+            } @else {
+              <form class="stack" [formGroup]="reviewForm" (ngSubmit)="onSubmitReview()">
+                <fieldset
+                  class="stack"
+                  style="border: 0; padding: 0; margin: 0; min-width: 0"
+                  [disabled]="
+                    submitting() ||
+                    searchPending() ||
+                    placesResource.isLoading() ||
+                    detailResource.isLoading()
+                  "
+                >
+                  <legend class="section-title">Review this place</legend>
+                  <div class="field">
+                    <label for="review-event">Event you attended or organized</label>
+                    <select id="review-event" formControlName="eventId">
+                      @for (event of reviewEvents(); track event.id) {
+                        <option [value]="event.id">
+                          {{ event.title }} · {{ event.startsAt | date: 'mediumDate' }}
+                        </option>
+                      }
+                    </select>
+                    @if (reviewFieldErrors()['eventId']; as error) {
+                      <span class="error-text" role="alert">{{ error }}</span>
+                    }
+                  </div>
+                  <div class="field">
+                    <label for="review-rating">Rating</label>
+                    <select id="review-rating" formControlName="rating">
+                      @for (rating of [1, 2, 3, 4, 5]; track rating) {
+                        <option [ngValue]="rating">{{ rating }} / 5</option>
+                      }
+                    </select>
+                    @if (reviewFieldErrors()['rating']; as error) {
+                      <span class="error-text" role="alert">{{ error }}</span>
+                    }
+                  </div>
+                  <div class="field">
+                    <label for="review-tags">Tags (optional, separated by commas)</label>
+                    <input
+                      id="review-tags"
+                      type="text"
+                      formControlName="tags"
+                      placeholder="Shaded, fenced, water available"
+                    />
+                    @if (reviewFieldErrors()['tags']; as error) {
+                      <span class="error-text" role="alert">{{ error }}</span>
+                    }
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-sm">
+                    {{ submitting() ? 'Submitting…' : 'Submit Review' }}
+                  </button>
+                </fieldset>
+              </form>
+            }
+          </section>
         </section>
       }
     </div>

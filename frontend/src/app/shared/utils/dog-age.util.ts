@@ -1,10 +1,5 @@
-import { AgeGroup } from '../../core/models';
-import { DEMO_REFERENCE_DATE_ISO } from './date.util';
-
-export function calculateDogAgeYears(
-  birthDate: string | null,
-  referenceIso: string = DEMO_REFERENCE_DATE_ISO,
-): number | null {
+/** Vârsta în ani, față de `referenceIso` (implicit: acum). `null` dacă nu știm data nașterii. */
+function dogAgeYears(birthDate: string | null, referenceIso: string): number | null {
   if (!birthDate) {
     return null;
   }
@@ -20,28 +15,12 @@ export function calculateDogAgeYears(
   return diffMs / (1000 * 60 * 60 * 24 * 365.25);
 }
 
-export function getDogAgeGroup(
-  birthDate: string | null,
-  referenceIso: string = DEMO_REFERENCE_DATE_ISO,
-): Exclude<AgeGroup, 'ALL'> | null {
-  const years = calculateDogAgeYears(birthDate, referenceIso);
-  if (years === null) {
-    return null;
-  }
-  if (years < 1.5) {
-    return 'PUPPY';
-  }
-  if (years < 7) {
-    return 'ADULT';
-  }
-  return 'SENIOR';
-}
-
+/** Eticheta de vârstă afișată: „5 mo”, „1 yr”, „3 yrs”. Grupa de vârstă o dă API-ul. */
 export function formatDogAge(
   birthDate: string | null,
-  referenceIso: string = DEMO_REFERENCE_DATE_ISO,
+  referenceIso: string = new Date().toISOString(),
 ): string {
-  const years = calculateDogAgeYears(birthDate, referenceIso);
+  const years = dogAgeYears(birthDate, referenceIso);
   if (years === null) {
     return 'Age unknown';
   }

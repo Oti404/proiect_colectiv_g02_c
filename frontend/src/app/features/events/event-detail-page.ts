@@ -1,174 +1,210 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { DogRsvpStatus } from '../../core/models';
 import {
-  DemoAuthService,
-  DogService,
-  EventService,
-  UserService,
-} from '../../core/services';
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
+import { Observable, finalize } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
+import { nearestNeighborhood } from '../../core/auth/neighborhoods';
+import { ApiEvent, ActiveDogRsvp, EventService } from '../../core/services/event.service';
+import { UserService } from '../../core/services/user.service';
+import { eventError } from './event-api-errors';
+import { EventOwnerPickerComponent } from './event-owner-picker';
 
 @Component({
   selector: 'app-event-detail-page',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, EventOwnerPickerComponent],
   templateUrl: './event-detail-page.html',
 })
 export class EventDetailPageComponent {
   private readonly router = inject(Router);
-  private readonly auth = inject(DemoAuthService);
-  private readonly eventService = inject(EventService);
-  private readonly dogService = inject(DogService);
-  private readonly userService = inject(UserService);
-
+  private readonly auth = inject(AuthService);
+  private readonly events = inject(EventService);
+  private readonly users = inject(UserService);
+  private readonly destroyRef = inject(DestroyRef);
+  private context = 0;
   readonly id = input<string>();
-
-  readonly myDogs = this.dogService.myDogs;
-  readonly eventView = computed(() => {
-    const eventId = this.id();
-    return eventId ? this.eventService.getEventById(eventId) : undefined;
+  readonly eventResource = rxResource({
+    params: () =>
+      this.auth.user() && this.id() ? { userId: this.auth.user()!.id, id: this.id()! } : undefined,
+    stream: ({ params }) => this.events.getById(params.id),
   });
-
-  readonly invitableUsers = computed(() => {
-    const ev = this.eventView();
-    if (!ev) {
-      return [];
-    }
-    const invitedIds = new Set(ev.invitations.map((i) => i.user.id));
-    return this.userService.getOtherUsers().filter((u) => !invitedIds.has(u.id));
+  readonly dogsResource = rxResource({
+    params: () => this.auth.user()?.id,
+    stream: ({ params }) => this.users.getPublicProfile(params),
   });
-
+  readonly myDogs = computed(() =>
+    this.dogsResource.hasValue() ? this.dogsResource.value().dogs : [],
+  );
+  readonly eventView = computed(() =>
+    this.eventResource.hasValue() ? this.eventResource.value() : null,
+  );
+  readonly loadError = computed(() =>
+    this.eventResource.error() ? eventError(this.eventResource.error()) : null,
+  );
   readonly canUserRsvp = computed(() => {
-    const ev = this.eventView();
-    if (!ev || ev.status !== 'ACTIVE') {
-      return false;
-    }
-    if (ev.visibility === 'PUBLIC' || ev.isOrganizer) {
-      return true;
-    }
-    return ev.currentUserInvitation?.status === 'ACCEPTED';
+    const event = this.eventView();
+    return (
+      !!event &&
+      event.status === 'ACTIVE' &&
+      (event.visibility === 'PUBLIC' ||
+        event.isOrganizer ||
+        event.currentUserInvitation?.status === 'ACCEPTED')
+    );
   });
-
+  readonly invitedIds = computed(
+    () => this.eventView()?.invitations.map((invite) => invite.user.id) ?? [],
+  );
   readonly inviteDogSelection = signal<string[]>([]);
   readonly extraInviteUserIds = signal<string[]>([]);
   readonly confirmingCancel = signal(false);
+  readonly confirmingDelete = signal(false);
+  readonly pending = signal(false);
   readonly actionMessage = signal<string | null>(null);
   readonly actionError = signal<string | null>(null);
-
-  private lastContextKey: string | null = null;
-
   constructor() {
     effect(() => {
-      const me = this.auth.currentUser()?.id ?? '';
-      const eventId = this.id() ?? '';
-      const key = `${me}|${eventId}`;
-      if (key === this.lastContextKey) {
-        return;
-      }
-      this.lastContextKey = key;
-      const firstDog = this.myDogs()[0]?.id;
-      this.inviteDogSelection.set(firstDog ? [firstDog] : []);
-      this.extraInviteUserIds.set([]);
-      this.confirmingCancel.set(false);
-      this.actionMessage.set(null);
-      this.actionError.set(null);
+      this.auth.user()?.id;
+      this.id();
+      untracked(() => {
+        this.context++;
+        this.pending.set(false);
+        this.inviteDogSelection.set([]);
+        this.extraInviteUserIds.set([]);
+        this.confirmingCancel.set(false);
+        this.confirmingDelete.set(false);
+        this.actionMessage.set(null);
+        this.actionError.set(null);
+      });
+    });
+    effect(() => {
+      const dogs = this.myDogs();
+      untracked(() => this.inviteDogSelection.set(dogs[0] ? [dogs[0].id] : []));
     });
   }
-
-  getMyDogRsvpStatus(dogId: string): DogRsvpStatus | null {
-    const ev = this.eventView();
-    if (!ev) {
-      return null;
-    }
-    return ev.currentUserDogRsvps.find((r) => r.dogId === dogId)?.status ?? null;
+  getMyDogRsvpStatus(dogId: string) {
+    return (
+      this.eventView()?.currentUserDogRsvps.find((rsvp) => rsvp.dogId === dogId)?.status ?? null
+    );
   }
-
   isInviteDogSelected(dogId: string): boolean {
     return this.inviteDogSelection().includes(dogId);
   }
-
   toggleInviteDog(dogId: string): void {
-    this.inviteDogSelection.update((list) =>
-      list.includes(dogId) ? list.filter((id) => id !== dogId) : [...list, dogId],
-    );
+    if (!this.pending())
+      this.inviteDogSelection.update((ids) =>
+        ids.includes(dogId) ? ids.filter((id) => id !== dogId) : [...ids, dogId],
+      );
   }
-
   onAcceptInvitation(eventId: string): void {
-    this.actionMessage.set(null);
-    this.actionError.set(null);
-    const res = this.eventService.respondToInvitation(
-      eventId,
-      'ACCEPTED',
-      this.inviteDogSelection(),
-    );
-    if (res.ok) {
-      this.actionMessage.set('Invitation accepted and your selected dog(s) marked GOING.');
-    } else {
-      this.actionError.set(res.error ?? 'Could not accept invitation.');
-    }
-  }
-
-  onDeclineInvitation(eventId: string): void {
-    this.actionMessage.set(null);
-    this.actionError.set(null);
-    const res = this.eventService.respondToInvitation(eventId, 'DECLINED');
-    if (res.ok) {
-      this.actionMessage.set('Invitation declined.');
-    } else {
-      this.actionError.set(res.error ?? 'Could not decline invitation.');
-    }
-  }
-
-  onDogRsvp(eventId: string, dogId: string, status: DogRsvpStatus): void {
-    this.actionMessage.set(null);
-    this.actionError.set(null);
-    const res = this.eventService.respondToEvent(eventId, dogId, status);
-    if (res.ok) {
-      this.actionMessage.set(`Updated RSVP to ${status}.`);
-    } else {
-      this.actionError.set(res.error ?? 'Could not update RSVP.');
-    }
-  }
-
-  isExtraInviteSelected(userId: string): boolean {
-    return this.extraInviteUserIds().includes(userId);
-  }
-
-  toggleExtraInvite(userId: string): void {
-    this.extraInviteUserIds.update((list) =>
-      list.includes(userId) ? list.filter((id) => id !== userId) : [...list, userId],
-    );
-  }
-
-  onSendAdditionalInvites(eventId: string): void {
-    this.actionMessage.set(null);
-    this.actionError.set(null);
-    const ids = this.extraInviteUserIds();
-    if (ids.length === 0) {
+    const event = this.actionEvent(eventId);
+    if (!event || event.status !== 'ACTIVE' || event.currentUserInvitation?.status !== 'PENDING')
+      return;
+    const ids = this.inviteDogSelection();
+    if (!ids.length || ids.some((id) => !this.myDogs().some((dog) => dog.id === id))) {
+      this.actionError.set('Select at least one of your available dogs.');
       return;
     }
-    const res = this.eventService.inviteUsers(eventId, ids);
-    if (res.ok) {
+    this.run(this.events.respondToInvitation(eventId, 'ACCEPTED', ids), (result) =>
+      this.acceptEvent(result, 'Invitation accepted and your selected dog(s) marked GOING.'),
+    );
+  }
+  onDeclineInvitation(eventId: string): void {
+    const event = this.actionEvent(eventId);
+    if (!event || event.status !== 'ACTIVE' || !event.currentUserInvitation) return;
+    this.run(this.events.respondToInvitation(eventId, 'DECLINED'), () => {
+      // Decline returns only eventId/status; private-event access has been revoked.
+      this.eventResource.set(undefined);
+      void this.router.navigate(['/events'], {
+        queryParams: { tab: 'INVITATIONS', notice: 'invitation-declined' },
+      });
+    });
+  }
+  onDogRsvp(eventId: string, dogId: string, status: ActiveDogRsvp): void {
+    if (
+      !this.actionEvent(eventId) ||
+      !this.canUserRsvp() ||
+      !this.myDogs().some((dog) => dog.id === dogId)
+    )
+      return;
+    this.run(this.events.respondToEvent(eventId, dogId, status), (result) =>
+      this.acceptEvent(result, `Updated RSVP to ${status}.`),
+    );
+  }
+  onSendAdditionalInvites(eventId: string): void {
+    const event = this.actionEvent(eventId);
+    if (!event?.isOrganizer || event.status !== 'ACTIVE' || !this.extraInviteUserIds().length)
+      return;
+    this.run(this.events.inviteUsers(eventId, this.extraInviteUserIds()), (result) => {
       this.extraInviteUserIds.set([]);
-      this.actionMessage.set(`Sent ${ids.length} invitation(s).`);
-    } else {
-      this.actionError.set(res.error ?? 'Could not send invitations.');
-    }
+      this.acceptEvent(result, 'Invitations sent.');
+    });
   }
-
   onConfirmCancelEvent(eventId: string): void {
-    this.actionMessage.set(null);
-    this.actionError.set(null);
-    const res = this.eventService.cancelEvent(eventId);
-    this.confirmingCancel.set(false);
-    if (res.ok) {
-      this.actionMessage.set('Event cancelled.');
-    } else {
-      this.actionError.set(res.error ?? 'Could not cancel event.');
-    }
+    const event = this.actionEvent(eventId);
+    if (!event?.isOrganizer || event.status !== 'ACTIVE' || !this.confirmingCancel()) return;
+    this.run(this.events.cancelEvent(eventId), (result) => {
+      this.confirmingCancel.set(false);
+      this.acceptEvent(result, 'Event cancelled.');
+    });
   }
-
+  onConfirmDeleteEvent(eventId: string): void {
+    if (!this.actionEvent(eventId)?.isOrganizer || !this.confirmingDelete()) return;
+    this.run(this.events.deleteEvent(eventId), () => {
+      this.eventResource.set(undefined);
+      void this.router.navigate(['/events'], {
+        queryParams: { tab: 'ORGANIZED', notice: 'event-deleted' },
+      });
+    });
+  }
   onMessageOrganizer(organizerId: string): void {
     void this.router.navigate(['/messages'], { queryParams: { with: organizerId } });
+  }
+  neighborhood(owner: { approxLatitude: number; approxLongitude: number }): string {
+    return nearestNeighborhood(owner.approxLatitude, owner.approxLongitude);
+  }
+  private actionEvent(eventId: string): ApiEvent | null {
+    const event = this.eventView();
+    return !this.pending() && !this.eventResource.isLoading() && event?.id === eventId
+      ? event
+      : null;
+  }
+  private acceptEvent(event: ApiEvent, message: string): void {
+    this.eventResource.set(event);
+    this.actionMessage.set(message);
+  }
+  private run<T>(request: Observable<T>, next: (value: T) => void): void {
+    const userId = this.auth.user()?.id;
+    if (this.pending() || !userId) return;
+    const context = this.context;
+    const eventId = this.id();
+    const isCurrent = () =>
+      context === this.context && userId === this.auth.user()?.id && eventId === this.id();
+    this.pending.set(true);
+    this.actionMessage.set(null);
+    this.actionError.set(null);
+    request
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          if (isCurrent()) this.pending.set(false);
+        }),
+      )
+      .subscribe({
+        next: (value) => {
+          if (isCurrent()) next(value);
+        },
+        error: (error: unknown) => {
+          if (isCurrent()) this.actionError.set(eventError(error));
+        },
+      });
   }
 }
