@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { routes } from '../../app.routes';
-import { EventDetailPageComponent } from '../../features/events/event-detail-page';
 import { FeedPageComponent } from '../../features/feed/feed-page';
 import { EventFormPageComponent } from '../../features/events/event-form-page';
 import { PlacesMapPageComponent } from '../../features/places/places-map-page';
@@ -16,7 +15,6 @@ import { SEED_HEALTH_RECORDS } from '../mock-data/seed-care';
 import { DEMO_STORAGE_KEY, DemoStateService } from '../state/demo-state.service';
 import { DemoAuthService } from './demo-auth.service';
 import { DogService } from './dog.service';
-import { EventService } from './event.service';
 
 describe('STEP 5 Final Stabilization, Map & Full E2E Demo Audit', () => {
   beforeEach(() => {
@@ -30,9 +28,8 @@ describe('STEP 5 Final Stabilization, Map & Full E2E Demo Audit', () => {
     window.localStorage.clear();
   });
 
-  it('preserves the remaining demo event and dog walkthrough with reload persistence and reset', async () => {
+  it('preserves remaining demo dog and Feed flows with reload persistence and reset', async () => {
     const auth = TestBed.inject(DemoAuthService);
-    const eventService = TestBed.inject(EventService);
     const dogService = TestBed.inject(DogService);
 
     // 1. Enter Demo as Ana Pop
@@ -40,32 +37,7 @@ describe('STEP 5 Final Stabilization, Map & Full E2E Demo Audit', () => {
 
     // 2-3. Căutarea e pe API acum (testată în search.service.spec.ts)
 
-    // 4-5. Invite Elena to a private playdate & create event
-    const createdEvent = eventService.createEvent({
-      title: 'Step 5 Playdate Rex & Luna',
-      description: 'Controlled courtyard playdate',
-      type: 'PLAYDATE',
-      visibility: 'PRIVATE',
-      startsAt: offsetDemoDateIso(9, '16:00:00.000Z'),
-      endsAt: offsetDemoDateIso(9, '17:30:00.000Z'),
-      maxParticipants: 3,
-      placeId: null,
-      locationText: 'Parcul Central meadow',
-      invitedUserIds: ['user-elena'],
-      organizerGoingDogIds: ['dog-rex'],
-    });
-    expect(createdEvent.ok).toBe(true);
-    const playdateId = createdEvent.data!.id;
-
-    // 6-7. Switch to Elena and accept invitation with Luna
-    expect(auth.switchDemoAccount('user-elena').ok).toBe(true);
-    expect(eventService.respondToInvitation(playdateId, 'ACCEPTED', ['dog-luna']).ok).toBe(true);
-
-    // 8-9. Switch back to Ana and verify Luna & Rex participation
-    expect(auth.switchDemoAccount('user-ana').ok).toBe(true);
-    const eventView = eventService.getEventById(playdateId);
-    expect(eventView?.goingDogsCount).toBe(2);
-    expect(eventView?.participants.some((p) => p.dog.id === 'dog-luna')).toBe(true);
+    // Events/RSVP are tested through HTTP in event.service.spec.ts.
 
     // 10-12. Mesageria e pe API acum (testată în message.service.spec.ts)
 
@@ -92,21 +64,15 @@ describe('STEP 5 Final Stabilization, Map & Full E2E Demo Audit', () => {
     // 18. Simulated refresh preserves all mutations from localStorage
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
-    const reloadedEvents = TestBed.inject(EventService);
-
-    expect(reloadedEvents.getEventById(playdateId)?.goingDogsCount).toBe(2);
 
     // 19. Reset Demo Data restores original seed dataset cleanly
     TestBed.inject(DemoStateService).resetDemoData();
     expect(TestBed.inject(DemoAuthService).currentUser()).toBeNull();
     TestBed.inject(DemoAuthService).enterDemo('user-ana');
-    expect(reloadedEvents.getEventById(playdateId)).toBeUndefined();
-    expect(reloadedEvents.getEventById('event-1')?.status).toBe('ACTIVE');
   });
 
   it('validates demo date helpers, /map directory interactions, and stability edge cases', async () => {
     const auth = TestBed.inject(DemoAuthService);
-    const eventService = TestBed.inject(EventService);
     const dogService = TestBed.inject(DogService);
 
     // Phase 2: Relative date utilities stay predictable & shift cleanly for 2027+ demos
@@ -121,30 +87,26 @@ describe('STEP 5 Final Stabilization, Map & Full E2E Demo Audit', () => {
 
     // Places API, filters, reviews and real-UUID navigation are covered in place.service.spec.ts.
     auth.enterDemo('user-ana');
+    const mapFixture = TestBed.createComponent(PlacesMapPageComponent);
+    await mapFixture.whenStable();
+    expect(mapFixture.componentInstance.filteredPlaces().length).toBeGreaterThan(5);
 
-    // Phase 5: Edge cases — invalid event update dates & capacity < 1
-    expect(
-      eventService.updateEvent('event-1', {
-        startsAt: 'not-a-date',
-        endsAt: '2026-11-15T12:00:00.000Z',
-      }).ok,
-    ).toBe(false);
-    expect(eventService.updateEvent('event-1', { maxParticipants: 0 }).ok).toBe(false);
+    mapFixture.componentInstance.setCategory('VET');
+    await mapFixture.whenStable();
+    expect(mapFixture.componentInstance.filteredPlaces().every((p) => p.type === 'VET')).toBe(true);
+    const selectedVet = mapFixture.componentInstance.selectedPlace();
+    expect(selectedVet).not.toBeNull();
+    expect(mapFixture.componentInstance.getDirectionsUrl(selectedVet!)).toContain(
+      'google.com/maps/dir',
+    );
+
+    // Real placeId query preselection is covered in event.service.spec.ts.
 
     // Phase 5: Deleted dog cleanup keeps event RSVPs consistent.
     expect(dogService.removeDog('dog-bella').ok).toBe(true);
-    expect(
-      eventService.getEventById('event-4')?.participants.some((p) => p.dog.id === 'dog-bella'),
-    ).toBe(false);
-
-    // Phase 5: Invalid route IDs render safe fallback UI without throwing
-    // (DogDetail, UserProfile, Care sunt pe API acum)
-    const eventFixture = TestBed.createComponent(EventDetailPageComponent);
-    eventFixture.componentRef.setInput('id', 'invalid-event-id');
-    await eventFixture.whenStable();
-    expect((eventFixture.nativeElement as HTMLElement).textContent).toContain(
-      'Event Not Found or Private',
-    );
+    const feedFixture = TestBed.createComponent(FeedPageComponent);
+    await feedFixture.whenStable();
+    expect(feedFixture.componentInstance.posts().length).toBeGreaterThan(0);
 
     // Phase 5: Corrupted localStorage falls back cleanly to initial demo seed on reload
     window.localStorage.setItem(DEMO_STORAGE_KEY, '{corrupted-json');

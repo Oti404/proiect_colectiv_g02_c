@@ -1,7 +1,10 @@
 <section class="stack events-page-wrapper">
   <!-- Events Control & Tabs Card -->
   <div class="card events-header-card stack">
-    <div class="row header-main-row" style="justify-content: space-between; align-items: flex-start;">
+    <div
+      class="row header-main-row"
+      style="justify-content: space-between; align-items: flex-start"
+    >
       <div>
         <div class="badge-tag">
           <span class="tag-dot"></span>
@@ -9,12 +12,11 @@
         </div>
         <h1 class="page-title">Events &amp; Playdates</h1>
         <p class="muted subtitle">
-          Discover public walks and breed meetups across Cluj-Napoca, or organize private playdates with friends.
+          Discover public walks and breed meetups across Cluj-Napoca, or organize private playdates
+          with friends.
         </p>
       </div>
-      <a class="btn btn-primary create-event-btn" routerLink="/events/new">
-        + Create Event
-      </a>
+      <a class="btn btn-primary create-event-btn" routerLink="/events/new"> + Create Event </a>
     </div>
 
     <!-- Navigation Tabs -->
@@ -26,7 +28,6 @@
         (click)="setTab('PUBLIC')"
       >
         <span>Public Upcoming</span>
-        <span class="tab-count">{{ publicEvents().length }}</span>
       </button>
 
       <button
@@ -36,7 +37,6 @@
         (click)="setTab('INVITATIONS')"
       >
         <span>Invitations</span>
-        <span class="tab-count">{{ invitedEvents().length }}</span>
         @if (pendingInvitationsCount() > 0) {
           <span class="badge badge-accent tab-alert">{{ pendingInvitationsCount() }} pending</span>
         }
@@ -49,7 +49,6 @@
         (click)="setTab('ORGANIZED')"
       >
         <span>My Organized</span>
-        <span class="tab-count">{{ organizedEvents().length }}</span>
       </button>
 
       <button
@@ -59,13 +58,27 @@
         (click)="setTab('ALL')"
       >
         <span>All Visible</span>
-        <span class="tab-count">{{ allVisibleEvents().length }}</span>
       </button>
     </div>
   </div>
 
+  @if (notice() === 'invitation-declined') {
+    <p class="alert-success" role="status">Invitation declined.</p>
+  }
+  @if (notice() === 'event-deleted') {
+    <p class="alert-success" role="status">Event deleted.</p>
+  }
   <!-- Events List -->
-  @if (displayedEvents().length === 0) {
+  @if (eventsResource.isLoading()) {
+    <section class="card" role="status">Loading events…</section>
+  } @else if (loadError(); as error) {
+    <section class="card" role="alert">
+      <p class="error-text">{{ error }}</p>
+      <button class="btn btn-subtle" type="button" (click)="eventsResource.reload()">
+        Retry events
+      </button>
+    </section>
+  } @else if (displayedEvents().length === 0) {
     <div class="card empty-state stack">
       <div class="empty-icon-dot"></div>
       <h3>No events in this category yet</h3>
@@ -81,15 +94,21 @@
       @for (ev of displayedEvents(); track ev.id) {
         <article class="card event-card stack">
           <!-- Event Card Header -->
-          <div class="row event-card-top" style="justify-content: space-between; align-items: flex-start;">
+          <div
+            class="row event-card-top"
+            style="justify-content: space-between; align-items: flex-start"
+          >
             <div class="event-title-block">
               <h3 class="event-name">{{ ev.title }}</h3>
               <div class="event-time-meta">
-                <span>{{ ev.startsAt | date: 'mediumDate' }}, {{ ev.startsAt | date: 'shortTime' }} – {{ ev.endsAt | date: 'shortTime' }}</span>
+                <span
+                  >{{ ev.startsAt | date: 'mediumDate' }}, {{ ev.startsAt | date: 'shortTime' }} –
+                  {{ ev.endsAt | date: 'shortTime' }}</span
+                >
               </div>
             </div>
 
-            <div class="row event-type-badges" style="gap: 0.35rem;">
+            <div class="row event-type-badges" style="gap: 0.35rem">
               <span class="badge badge-type">{{ ev.type }}</span>
               <span class="badge" [class.badge-info]="ev.visibility === 'PUBLIC'">
                 {{ ev.visibility }}
@@ -101,17 +120,17 @@
           </div>
 
           <!-- Location & Organizer info -->
-          <div class="event-details-meta stack" style="gap: 0.3rem;">
-            <div class="meta-item row" style="gap: 0.45rem;">
+          <div class="event-details-meta stack" style="gap: 0.3rem">
+            <div class="meta-item row" style="gap: 0.45rem">
               <span class="meta-label">Location:</span>
               <span class="meta-text">{{ getLocationLabel(ev) }}</span>
             </div>
-            <div class="meta-item row" style="gap: 0.45rem;">
+            <div class="meta-item row" style="gap: 0.45rem">
               <span class="meta-label">Organizer:</span>
               <span class="meta-text">
                 @if (ev.organizer) {
                   <strong>{{ ev.organizer.firstName }} {{ ev.organizer.lastName }}</strong>
-                  <span class="muted">({{ ev.organizer.neighborhood }})</span>
+                  <span class="muted">({{ neighborhood(ev.organizer) }})</span>
                 } @else {
                   <span class="muted">Deleted user</span>
                 }
@@ -138,7 +157,6 @@
                 class="badge"
                 [class.badge-warn]="inv.status === 'PENDING'"
                 [class.badge-success]="inv.status === 'ACCEPTED'"
-                [class.badge-danger]="inv.status === 'DECLINED'"
               >
                 Invite: {{ inv.status }}
               </span>
