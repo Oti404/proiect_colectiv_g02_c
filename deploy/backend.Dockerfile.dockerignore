@@ -7,4 +7,5 @@ backend/dist
 backend/src/generated
 backend/.env
 backend/tests
+backend/uploads
 **/.env

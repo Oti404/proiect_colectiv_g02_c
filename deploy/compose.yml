@@ -6,6 +6,7 @@
 #   - fără 'ports' și fără 'build': Caddy ajunge la proiect prin rețeaua caddy_default (alias-uri barkbyte-*);
 #   - Caddy trimite /api/* direct la backend și restul la frontend (nginx servește doar fișierele statice);
 #   - baza de date stă DOAR pe rețeaua internă: nici Caddy, nici alt proiect nu ajung la ea;
+#   - imaginile încărcate de utilizatori stau în volumul `uploads` (rămân între deploy-uri);
 #   - secretele stau pe server în /srv/projects/barkbyte/app.env (model: deploy/app.env.example);
 #   - TAG îl scrie deploy.sh în /srv/projects/barkbyte/.env.
 #
@@ -37,6 +38,8 @@ services:
     env_file: [app.env]
     security_opt: [no-new-privileges:true]
     mem_limit: 384m
+    volumes:
+      - uploads:/app/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -72,6 +75,7 @@ services:
 
 volumes:
   db-data:
+  uploads:
 
 networks:
   internal:
