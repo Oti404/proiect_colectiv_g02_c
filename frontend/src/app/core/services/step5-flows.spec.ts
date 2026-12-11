@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { routes } from '../../app.routes';
 import { EventDetailPageComponent } from '../../features/events/event-detail-page';
+import { FeedPageComponent } from '../../features/feed/feed-page';
 import { EventFormPageComponent } from '../../features/events/event-form-page';
 import { PlacesMapPageComponent } from '../../features/places/places-map-page';
 import {
@@ -118,27 +119,8 @@ describe('STEP 5 Final Stabilization, Map & Full E2E Demo Audit', () => {
     expect(SEED_EVENTS.every((e) => e.startsAt >= DEMO_REFERENCE_DATE_ISO.slice(0, 10))).toBe(true);
     expect(SEED_HEALTH_RECORDS.length).toBeGreaterThan(0);
 
-    // Phase 3: Places directory (/map) filtering, details & external directions
+    // Places API, filters, reviews and real-UUID navigation are covered in place.service.spec.ts.
     auth.enterDemo('user-ana');
-    const mapFixture = TestBed.createComponent(PlacesMapPageComponent);
-    await mapFixture.whenStable();
-    expect(mapFixture.componentInstance.filteredPlaces().length).toBeGreaterThan(5);
-
-    mapFixture.componentInstance.setCategory('VET');
-    await mapFixture.whenStable();
-    expect(mapFixture.componentInstance.filteredPlaces().every((p) => p.type === 'VET')).toBe(true);
-    const selectedVet = mapFixture.componentInstance.selectedPlace();
-    expect(selectedVet).not.toBeNull();
-    expect(mapFixture.componentInstance.getDirectionsUrl(selectedVet!)).toContain(
-      'google.com/maps/dir',
-    );
-
-    const formFromMapFixture = TestBed.createComponent(EventFormPageComponent);
-    formFromMapFixture.componentRef.setInput('placeId', selectedVet!.id);
-    await formFromMapFixture.whenStable();
-    expect(formFromMapFixture.componentInstance.eventForm.controls.placeId.value).toBe(
-      selectedVet!.id,
-    );
 
     // Phase 5: Edge cases — invalid event update dates & capacity < 1
     expect(
