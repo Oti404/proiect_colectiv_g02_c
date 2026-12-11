@@ -7,7 +7,7 @@ import { Observable, finalize } from 'rxjs';
 import { ApiError, ApiModel } from '../../core/api/api.types';
 import { AuthService } from '../../core/auth/auth.service';
 import { nearestNeighborhood } from '../../core/auth/neighborhoods';
-import { DEMO_POST_IMAGES } from '../../core/mock-data/demo-images';
+import { DEMO_POST_IMAGES } from './demo-post-images';
 import { UserService } from '../../core/services/user.service';
 import { ApiPost, FeedService } from '../../core/services/feed.service';
 

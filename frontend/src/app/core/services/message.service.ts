@@ -1,22 +1,12 @@
 import { DestroyRef, Injectable, effect, inject, signal } from '@angular/core';
-import {
-  Observable,
-  Subscription,
-  interval,
-  map,
-  of,
-  startWith,
-  switchMap,
-  tap,
-  throwError,
-} from 'rxjs';
+import { Observable, Subscription, interval, map, startWith, switchMap, tap } from 'rxjs';
 import { ApiService } from '../api/api.service';
-import { ApiError, ApiModel } from '../api/api.types';
+import { ApiModel } from '../api/api.types';
 import { AuthService } from '../auth/auth.service';
-import { DemoStateService } from '../state/demo-state.service';
 
 export type ApiConversation = ApiModel<'Conversation'>;
 export type ApiMessage = ApiModel<'Message'>;
+export type ApiChatCandidate = ApiModel<'PublicUser'> & { distanceKm: number };
 
 export interface MessagesPage {
   messages: ApiMessage[];
@@ -27,8 +17,8 @@ export interface MessagesPage {
 export const CHAT_POLL_MS = 4_000;
 export const INBOX_POLL_MS = 15_000;
 export const MESSAGES_PAGE_SIZE = 50;
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Câți câini citim din căutare ca să construim lista „Start new chat” (maximul API-ului). */
+export const CHAT_CANDIDATES_LIMIT = 100;
 
 /**
  * Mesageria, prin `/api/conversations` și `/api/messages`.
@@ -42,7 +32,6 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export class MessageService {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
-  private readonly demoStore = inject(DemoStateService);
 
   private readonly conversationList = signal<ApiConversation[]>([]);
   private readonly unread = signal(0);
@@ -88,9 +77,7 @@ export class MessageService {
 
   /** Deschide conversația cu un utilizator sau o întoarce pe cea existentă. */
   startConversation(userId: string): Observable<ApiConversation> {
-    return this.resolveUserId(userId).pipe(
-      switchMap((id) => this.api.post<ApiConversation>('/conversations', { userId: id })),
-    );
+    return this.api.post<ApiConversation>('/conversations', { userId });
   }
 
   /** Ultimele mesaje, sau cele dinainte de `before` (scroll în sus), sau cele după `after` (polling). */
@@ -125,30 +112,22 @@ export class MessageService {
   }
 
   /**
-   * PUNTE TEMPORARĂ (se scoate la pasul „Final” din planul de integrare).
-   * Paginile încă pe mock-uri dau id-uri demo (`user-elena`), nu UUID-uri.
-   * Găsim utilizatorul real după nume, prin căutarea de câini (conturile demo au aceleași nume
-   * în mock-uri și în seed-ul backend-ului). Merge doar pentru utilizatori care au câini.
+   * Oameni cu care poți începe un chat („Start new chat”). API-ul nu are o listă de utilizatori,
+   * așa că îi luăm pe stăpânii câinilor din căutare: fără filtru de distanță, cei blocați sunt deja
+   * excluși de backend. Fiecare stăpân apare o dată, cei mai apropiați primii.
    */
-  private resolveUserId(userId: string): Observable<string> {
-    if (UUID_RE.test(userId)) return of(userId);
-
-    const mockUser = this.demoStore.state().users.find((u) => u.id === userId);
-    if (!mockUser) {
-      return throwError(() => new ApiError(404, 'NOT_FOUND', 'User not found'));
-    }
+  listChatCandidates(): Observable<ApiChatCandidate[]> {
     return this.api
-      .getPage<{ owner: { id: string; firstName: string; lastName: string } }>('/search/dogs', {
-        q: mockUser.lastName,
-        pageSize: 100,
-      })
+      .getPage<ApiModel<'DogSearchResult'>>('/search/dogs', { pageSize: CHAT_CANDIDATES_LIMIT })
       .pipe(
         map((page) => {
-          const owner = page.items
-            .map((dog) => dog.owner)
-            .find((o) => o.firstName === mockUser.firstName && o.lastName === mockUser.lastName);
-          if (!owner) throw new ApiError(404, 'NOT_FOUND', 'User not found');
-          return owner.id;
+          const myId = this.auth.user()?.id;
+          const byId = new Map<string, ApiChatCandidate>();
+          for (const dog of page.items) {
+            if (dog.owner.id === myId || byId.has(dog.owner.id)) continue;
+            byId.set(dog.owner.id, { ...dog.owner, distanceKm: dog.distanceKm });
+          }
+          return [...byId.values()].sort((a, b) => a.distanceKm - b.distanceKm);
         }),
       );
   }

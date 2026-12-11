@@ -376,6 +376,22 @@ describe('Places (API)', () => {
       eventForm.componentRef.setInput('placeId', url.searchParams.get('placeId'));
       eventForm.componentRef.setInput('type', url.searchParams.get('type'));
       eventForm.componentRef.setInput('visibility', url.searchParams.get('visibility'));
+      // The event form loads its own context from the API (my dogs, places, invite
+      // candidates, invitations badge); some requests start only after others resolve.
+      for (let round = 0; round < 3; round++) {
+        TestBed.tick();
+        await Promise.resolve();
+        http
+          .match((req) => req.url === '/api/users/' + USER_ID)
+          .forEach((req) => req.flush({ data: { ...user, dogs: [] } }));
+        http.match('/api/places').forEach((req) => req.flush({ data: [place()] }));
+        http
+          .match((req) => req.url === '/api/search/dogs')
+          .forEach((req) => req.flush({ data: [], meta: { page: 1, totalPages: 0 } }));
+        http
+          .match((req) => req.url === '/api/events' && req.params.get('tab') === 'INVITATIONS')
+          .forEach((req) => req.flush({ data: [] }));
+      }
       await eventForm.whenStable();
       expect(eventForm.componentInstance.eventForm.controls.placeId.value).toBe(PLACE_ID);
       expect(eventForm.componentInstance.eventForm.controls.type.value).toBe('GROUP_WALK');

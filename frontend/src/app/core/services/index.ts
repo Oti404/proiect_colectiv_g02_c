@@ -1,4 +1,3 @@
-export * from './demo-auth.service';
 export * from './user.service';
 export * from './dog.service';
 export * from './search.service';

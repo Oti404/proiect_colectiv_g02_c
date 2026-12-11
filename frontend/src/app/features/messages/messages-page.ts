@@ -9,13 +9,13 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { EMPTY, Subscription, catchError, interval, startWith, switchMap, timer } from 'rxjs';
 import { ApiError } from '../../core/api/api.types';
 import { AuthService } from '../../core/auth/auth.service';
-import { UserService } from '../../core/services';
+import { nearestNeighborhood } from '../../core/auth/neighborhoods';
 import {
   ApiConversation,
   ApiMessage,
@@ -51,8 +51,6 @@ export class MessagesPageComponent {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly messageService = inject(MessageService);
-  // Temporar: lista pentru „Start new chat” vine din datele demo (API-ul nu are o listă de utilizatori).
-  private readonly userService = inject(UserService);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Conversația deschisă (`/messages/:id`). */
@@ -63,7 +61,19 @@ export class MessagesPageComponent {
   readonly currentUser = this.auth.user;
   readonly conversations = this.messageService.conversations;
   readonly totalUnread = this.messageService.totalUnreadCount;
-  readonly otherUsers = computed(() => this.userService.getOtherUsers());
+  /** „Start new chat”: stăpânii de câini din căutare (fără cei blocați), cei mai apropiați primii. */
+  readonly chatCandidates = rxResource({
+    params: () => this.currentUser()?.id,
+    stream: () => this.messageService.listChatCandidates(),
+  });
+  readonly otherUsers = computed(() =>
+    this.chatCandidates.hasValue()
+      ? this.chatCandidates.value().map((user) => ({
+          ...user,
+          neighborhood: nearestNeighborhood(user.approxLatitude, user.approxLongitude),
+        }))
+      : [],
+  );
 
   readonly listLoading = signal(true);
   readonly listError = signal<string | null>(null);

@@ -11,7 +11,6 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { authInterceptor } from '../api/auth.interceptor';
 import { TokenStorageService } from '../api/token-storage.service';
-import { DemoAuthService } from '../services/demo-auth.service';
 import { authGuard, guestGuard } from './auth.guards';
 import { AuthService, AuthUser } from './auth.service';
 import { coordinatesOf, nearestNeighborhood } from './neighborhoods';
@@ -38,7 +37,6 @@ describe('Auth', () => {
   let http: HttpTestingController;
   let auth: AuthService;
   let tokens: TokenStorageService;
-  let demo: DemoAuthService;
 
   beforeEach(() => {
     window.localStorage.clear();
@@ -52,7 +50,6 @@ describe('Auth', () => {
     http = TestBed.inject(HttpTestingController);
     auth = TestBed.inject(AuthService);
     tokens = TestBed.inject(TokenStorageService);
-    demo = TestBed.inject(DemoAuthService);
   });
 
   afterEach(() => {
@@ -60,7 +57,7 @@ describe('Auth', () => {
     window.localStorage.clear();
   });
 
-  it('logs in, stores the token and mirrors the user into the demo data', async () => {
+  it('logs in and stores the token', async () => {
     const result = firstValueFrom(auth.login('ana.pop@demo.dogapp', 'pass1'));
     const req = http.expectOne('/api/auth/login');
     expect(req.request.body).toEqual({ email: 'ana.pop@demo.dogapp', password: 'pass1' });
@@ -69,8 +66,6 @@ describe('Auth', () => {
     expect((await result).email).toBe('ana.pop@demo.dogapp');
     expect(auth.isAuthenticated()).toBe(true);
     expect(tokens.token()).toBe('tok');
-    // Contul demo din mock-uri, găsit după email
-    expect(demo.currentUser()?.id).toBe('user-ana');
   });
 
   it('keeps the user logged out when the login fails', async () => {
@@ -87,7 +82,7 @@ describe('Auth', () => {
     expect(tokens.token()).toBeNull();
   });
 
-  it('registers a new account and adds it to the demo data', async () => {
+  it('registers a new account and starts its session', async () => {
     const created = apiUser({
       id: 'new-id',
       email: 'new@test.local',
@@ -115,11 +110,8 @@ describe('Auth', () => {
     await result;
 
     expect(auth.user()?.email).toBe('new@test.local');
-    expect(demo.currentUser()).toMatchObject({
-      id: 'new-id',
-      email: 'new@test.local',
-      neighborhood: 'Mărăști',
-    });
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(tokens.token()).toBe('tok2');
   });
 
   it('restores the session from a saved token', async () => {
@@ -173,10 +165,10 @@ describe('Auth', () => {
     TestBed.tick();
 
     expect(auth.isAuthenticated()).toBe(false);
-    expect(demo.currentUser()).toBeNull();
+    expect(auth.user()).toBeNull();
   });
 
-  it('logout clears the token and the demo session', async () => {
+  it('logout clears the token and the session', async () => {
     const login = firstValueFrom(auth.login('ana.pop@demo.dogapp', 'pass1'));
     http.expectOne('/api/auth/login').flush({ data: { token: 'tok', user: apiUser() } });
     await login;
@@ -184,7 +176,7 @@ describe('Auth', () => {
     auth.logout();
     expect(tokens.token()).toBeNull();
     expect(auth.user()).toBeNull();
-    expect(demo.currentUser()).toBeNull();
+    expect(auth.isAuthenticated()).toBe(false);
   });
 
   describe('guards', () => {

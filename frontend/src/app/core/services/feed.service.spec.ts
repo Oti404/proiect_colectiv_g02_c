@@ -7,7 +7,7 @@ import { FeedPageComponent } from '../../features/feed/feed-page';
 import { authInterceptor } from '../api/auth.interceptor';
 import { ApiError, ApiModel } from '../api/api.types';
 import { AuthService, AuthUser } from '../auth/auth.service';
-import { DEMO_POST_IMAGES } from '../mock-data/demo-images';
+import { DEMO_POST_IMAGES } from '../../features/feed/demo-post-images';
 import { ApiComment, ApiPost, FeedService } from './feed.service';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';

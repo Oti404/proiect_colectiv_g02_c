@@ -109,7 +109,9 @@ this.dogApi.create(draft).subscribe({
 });
 ```
 
-Planul de integrare, pe module și pe membri, e pe ramura `docs/frontend-integration-tasks` (`frontend/INTEGRATION_TASKS.md`).
+Integrarea cu backend-ul e completă: nu mai există date mock. Arhitectura, fluxurile și scenariul de demo sunt descrise în [`UIUX_HANDOFF.md`](UIUX_HANDOFF.md).
+
+Locațiile pentru `/map` nu sunt în seed. După primul `docker compose up`, rulați o dată din rădăcină: `docker compose run --rm --no-deps migrate npm run osm:import`.
 
 ## Reguli
 - Stilurile se scriu în **SCSS**.
