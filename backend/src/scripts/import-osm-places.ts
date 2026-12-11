@@ -149,6 +149,11 @@ async function fetchOsmElements(): Promise<OsmElement[]> {
 }
 
 async function main(): Promise<void> {
+  // `--if-empty`: pentru pornirea automată (Docker) — importăm doar dacă nu există încă niciun loc.
+  if (process.argv.includes("--if-empty") && (await prisma.place.count()) > 0) {
+    console.log("Import OSM sărit: locurile există deja.");
+    return;
+  }
   const elements = await fetchOsmElements();
   const { imported, skipped } = await importOsmElements(elements, prisma);
   console.log(`Import OSM finalizat: ${imported} locuri importate/actualizate (${skipped} ignorate).`);

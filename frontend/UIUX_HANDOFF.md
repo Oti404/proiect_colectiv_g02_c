@@ -110,7 +110,7 @@ Paginile citesc date cu `rxResource` (stările `isLoading()`, `error()`, `value(
 ## E. Data and Demo Accounts
 
 - **Sursa datelor:** baza de date PostgreSQL a backend-ului. Seed-ul (`backend/prisma/seed.ts`) rulează automat la `docker compose up` și creează 17 rase, 7 utilizatori și 12 câini.
-- **Locațiile** pentru `/map` nu sunt în seed; se importă o dată cu `npm run osm:import` (vezi secțiunea K).
+- **Locațiile** pentru `/map` se importă automat din OpenStreetMap la pornirea Docker, dacă nu există încă (`npm run osm:import -- --if-empty`; fără rețea se folosește un set local).
 - **Conturi demo** (parola `pass1` pentru toate): `ana.pop@demo.dogapp`, `mihai.ionescu@demo.dogapp`, `elena.rusu@demo.dogapp`, `andrei.muresan@demo.dogapp`, `ioana.cristea@demo.dogapp`, `radu.moldovan@demo.dogapp`, `mara.popescu@demo.dogapp`.
 - **Resetarea datelor** se face din backend (de ex. ștergerea volumului bazei de date și repornirea), nu din UI.
 
@@ -199,7 +199,6 @@ Walkthrough pentru prezentarea live, cu stack-ul pornit în Docker (`http://loca
 - **Fără meteo în sfatul zilnic:** sfatul din `/care` se bazează doar pe rasă și vârstă.
 - **Fără timp real prin WebSockets:** mesajele și badge-urile se actualizează prin polling (4–15 s).
 - **Map fără hartă interactivă:** `/map` este un director (listă + filtre + detalii), fără Leaflet / Google Maps SDK; are link extern de directions.
-- **Locațiile cer import separat:** fără `npm run osm:import`, `/map` e gol.
 - **Browser E2E automat neconfigurat:** testele rulează cu Vitest + Angular TestBed + `jsdom`; verificarea vizuală se face manual.
 
 ---
@@ -213,7 +212,7 @@ Walkthrough pentru prezentarea live, cu stack-ul pornit în Docker (`http://loca
 
 ```bash
 docker compose up -d --build
-# o singură dată, pentru locațiile din /map:
+# opțional, reimport al locațiilor din /map (prima dată se importă automat):
 docker compose run --rm --no-deps migrate npm run osm:import
 ```
 

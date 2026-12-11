@@ -111,7 +111,7 @@ this.dogApi.create(draft).subscribe({
 
 Integrarea cu backend-ul e completă: nu mai există date mock. Arhitectura, fluxurile și scenariul de demo sunt descrise în [`UIUX_HANDOFF.md`](UIUX_HANDOFF.md).
 
-Locațiile pentru `/map` nu sunt în seed. După primul `docker compose up`, rulați o dată din rădăcină: `docker compose run --rm --no-deps migrate npm run osm:import`.
+Locațiile pentru `/map` se importă automat din OpenStreetMap la `docker compose up`, dacă baza nu are încă locuri. Reimport manual (actualizează locurile existente), din rădăcină: `docker compose run --rm --no-deps migrate npm run osm:import`.
 
 ## Reguli
 - Stilurile se scriu în **SCSS**.

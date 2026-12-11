@@ -18,7 +18,8 @@ services:
       timeout: 5s
       retries: 10
 
-  # Rulează o singură dată la pornire: aplică migrările și umple baza cu date demo.
+  # Rulează o singură dată la pornire: aplică migrările, umple baza cu date demo și,
+  # dacă harta e goală, importă locurile din OpenStreetMap.
   # Folosește etapa "build" a imaginii, fiindcă are Prisma CLI și tsx.
   migrate:
     build:
@@ -26,7 +27,7 @@ services:
       target: build
     restart: "no"
     mem_limit: 256m
-    command: ["sh", "-c", "npx prisma migrate deploy && npx prisma db seed"]
+    command: ["sh", "-c", "npx prisma migrate deploy && npx prisma db seed && npm run osm:import -- --if-empty"]
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
     depends_on:
